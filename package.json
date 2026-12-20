@@ -13,6 +13,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@railway/cli": "5.91.2",
     "@types/node": "catalog:",
     "oxlint": "1.98.0",
     "prettier": "3.10.3",

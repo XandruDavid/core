@@ -1,6 +1,10 @@
 packages:
   - apps/*
 
+# The Railway CLI downloads its binary in a postinstall script.
+allowBuilds:
+  "@railway/cli": true
+
 # Shared dependency versions, referenced from package.json as "catalog:".
 catalog:
   typescript: 7.1.2
