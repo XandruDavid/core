@@ -5,3 +5,4 @@ packages:
 catalog:
   # typescript-eslint and Nest 12 need the TypeScript 6 compiler API; TS 7 has none yet.
   typescript: 6.0.3
+  "@types/node": ^26.6.12

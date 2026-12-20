@@ -1,3 +1,4 @@
+import nestjs from "@darraghor/eslint-plugin-nestjs-typed";
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier/flat";
@@ -28,6 +29,25 @@ export default defineConfig(
         { assertionStyle: "never" },
       ],
       "@typescript-eslint/switch-exhaustiveness-check": "error",
+    },
+  },
+  {
+    files: ["apps/api/**/*.ts"],
+    extends: [nestjs.configs.flatRecommended, nestjs.configs.flatNoSwagger],
+    rules: {
+      // The plugin's default `src` is relative to where ESLint runs (the repo root).
+      "@darraghor/nestjs-typed/injectable-should-be-provided": [
+        "error",
+        {
+          src: ["apps/api/src/**/*.ts"],
+          filterFromPaths: ["node_modules", ".test.", ".spec."],
+        },
+      ],
+      // Nest modules are empty classes carrying a decorator.
+      "@typescript-eslint/no-extraneous-class": [
+        "error",
+        { allowWithDecorator: true },
+      ],
     },
   },
   // Last, so it turns off every rule that would fight Prettier's formatting.
