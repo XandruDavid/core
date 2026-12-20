@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient } from "./auth-client.ts";
 
@@ -12,12 +13,30 @@ const scopeDescriptions: Record<string, string> = {
   "tasks:write": "Create and change your tasks",
 };
 
+export interface ConsentSearch {
+  client_id: string;
+  scope: string;
+}
+
+// The parts of the authorization request this page displays. The rest of the URL stays as is: the
+// auth client reads the whole signed request from it.
+export function validateConsentSearch(
+  search: Record<string, unknown>,
+): ConsentSearch {
+  const { client_id, scope } = search;
+  return {
+    client_id: typeof client_id === "string" ? client_id : "",
+    scope: typeof scope === "string" ? scope : "",
+  };
+}
+
 // Better Auth sends you here when an MCP client (e.g. Claude) asks for access. The page URL holds
 // the signed authorization request; the auth client attaches it to the consent call.
 export function ConsentPage() {
-  const params = new URLSearchParams(window.location.search);
-  const clientId = params.get("client_id") ?? "";
-  const scopes = (params.get("scope") ?? "").split(" ").filter(Boolean);
+  const { client_id: clientId, scope } = useSearch({
+    from: "/_authenticated/consent",
+  });
+  const scopes = scope.split(" ").filter(Boolean);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
