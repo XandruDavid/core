@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+
+# Shared dependency versions, referenced from package.json as "catalog:".
+catalog:
+  # typescript-eslint and Nest 12 need the TypeScript 6 compiler API; TS 7 has none yet.
+  typescript: 6.0.3
