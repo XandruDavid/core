@@ -43,7 +43,12 @@ export function App() {
     <main>
       <h1>core</h1>
       <p>API health: {describe(health)}</p>
-      <p>Signed in as: {session?.user.name}</p>
+      <p>
+        Signed in as: {session?.user.name}{" "}
+        <button type="button" onClick={() => void authClient.signOut()}>
+          Sign out
+        </button>
+      </p>
     </main>
   );
 }
