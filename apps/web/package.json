@@ -9,11 +9,14 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-router": "1.171.0",
     "better-auth": "1.7.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tanstack/router-plugin": "1.170.1",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

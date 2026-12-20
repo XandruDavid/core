@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -9,7 +10,11 @@ for (const file of ["../../.env", "../../.env.example"]) {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    // Generates src/routeTree.gen.ts from src/routes/; must come before the React plugin.
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+  ],
   server: { port: 3501, strictPort: true },
   preview: { port: 3501, strictPort: true },
 });

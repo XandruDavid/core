@@ -1,15 +1,24 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { authClient } from "./auth-client.ts";
-
-type Mode = "sign-in" | "sign-up";
+import type { AuthSearch } from "./auth-search.ts";
+import { sessionQuery } from "./session.ts";
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
 }
 
-export function AuthForm() {
-  const [mode, setMode] = useState<Mode>("sign-in");
+export function AuthForm({
+  mode,
+  search,
+}: {
+  mode: "sign-in" | "sign-up";
+  search: AuthSearch;
+}) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -28,8 +37,12 @@ export function AuthForm() {
             password,
           });
     setPending(false);
-    // On success useSession updates and AuthGate shows the app.
-    if (result.error) setError(result.error.message ?? "Something went wrong");
+    if (result.error) {
+      setError(result.error.message ?? "Something went wrong");
+      return;
+    }
+    queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+    router.history.push(search.redirect ?? "/");
   }
 
   return (
@@ -73,15 +86,15 @@ export function AuthForm() {
       </form>
       {error && <p role="alert">{error}</p>}
       <p>
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "sign-in" ? "sign-up" : "sign-in");
-            setError(undefined);
-          }}
-        >
-          {mode === "sign-in" ? "Create an account instead" : "Sign in instead"}
-        </button>
+        {mode === "sign-in" ? (
+          <Link to="/sign-up" search={search}>
+            Create an account instead
+          </Link>
+        ) : (
+          <Link to="/sign-in" search={search}>
+            Sign in instead
+          </Link>
+        )}
       </p>
     </main>
   );
