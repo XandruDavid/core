@@ -14,15 +14,20 @@ export class McpController {
   private readonly handle = toNodeHandler(
     requireMcpAuth(
       auth,
-      (request, { sub, azp, scope }) =>
-        mcpHandler.fetch(request, {
+      (request, { sub, azp, scope }) => {
+        // Better Auth sets the user (sub) and client (azp) on every token it issues.
+        if (typeof sub !== "string" || typeof azp !== "string") {
+          return new Response(null, { status: 401 });
+        }
+        return mcpHandler.fetch(request, {
           authInfo: {
             token: request.headers.get("authorization")?.split(" ")[1] ?? "",
-            clientId: String(azp),
+            clientId: azp,
             scopes: typeof scope === "string" ? scope.split(" ") : [],
             extra: { userId: sub },
           },
-        }),
+        });
+      },
       { resource: mcpResource },
     ),
   );
