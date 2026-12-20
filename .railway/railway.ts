@@ -1,9 +1,11 @@
-import { defineRailway, github, project, service } from "railway/iac";
+import { defineRailway, github, postgres, project, service } from "railway/iac";
 
 // Every push to main builds both services; they go live once GitHub Actions CI passes.
 const repo = github("XandruDavid/core", { branch: "main", checkSuites: true });
 
 export default defineRailway(() => {
+  const db = postgres("postgres");
+
   const api = service("api", {
     source: repo,
     build: "pnpm --filter api build",
@@ -12,6 +14,8 @@ export default defineRailway(() => {
     domains: ["core-api.xandrudavid.com"],
     env: {
       WEB_ORIGIN: "https://core-app.xandrudavid.com",
+      // Postgres's private-network URL, reachable only from services in this project.
+      DATABASE_URL: db.env.DATABASE_URL,
     },
   });
 
@@ -30,5 +34,5 @@ export default defineRailway(() => {
     },
   });
 
-  return project("core", { resources: [api, web] });
+  return project("core", { resources: [db, api, web] });
 });
