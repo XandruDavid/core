@@ -9,8 +9,9 @@ export default defineRailway(() => {
     build: "pnpm --filter api build",
     start: "pnpm --filter api start",
     healthcheck: "/health",
+    domains: ["core-api.xandrudavid.com"],
     env: {
-      WEB_ORIGIN: "https://${{web.RAILWAY_PUBLIC_DOMAIN}}",
+      WEB_ORIGIN: "https://core-app.xandrudavid.com",
     },
   });
 
@@ -19,12 +20,13 @@ export default defineRailway(() => {
   const web = service("web", {
     source: repo,
     build: "pnpm --filter web build",
+    domains: ["core-app.xandrudavid.com"],
     // Websites are served by Railway's CDN; without this, apply would turn it off.
     cdn: { enabled: true },
     env: {
       // Tells Railpack where the SPA build lands, since we build from the repo root.
       RAILPACK_SPA_OUTPUT_DIR: "apps/web/dist",
-      VITE_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
+      VITE_API_URL: "https://core-api.xandrudavid.com",
     },
   });
 
