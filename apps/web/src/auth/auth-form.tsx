@@ -42,6 +42,9 @@ export function AuthForm({
       return;
     }
     queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+    // Signing in during an MCP client's OAuth flow: Better Auth already sends the browser on to
+    // the consent page or back to the client.
+    if ("redirect" in result.data && result.data.redirect) return;
     router.history.push(search.redirect ?? "/");
   }
 

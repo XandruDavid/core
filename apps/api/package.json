@@ -12,13 +12,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env dist/database/migrate.js",
     "db:studio": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs studio",
-    "auth:generate": "auth generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
+    "auth:generate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/auth/dist/index.mjs generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
     "test": "vitest run",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.31",
     "@better-auth/drizzle-adapter": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
