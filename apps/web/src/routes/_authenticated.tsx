@@ -5,7 +5,7 @@ import { sessionQuery } from "../auth/session.ts";
 // This only guards the UI: the API checks the session on every request.
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context, location }) => {
-    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    const session = await context.queryClient.fetchQuery(sessionQuery);
     if (!session) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
     }
