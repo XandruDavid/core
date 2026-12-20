@@ -1,7 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
-import { fetchHealth } from "./health.ts";
 
+// Succeeds when the API answers /health with a 2xx; the body carries nothing more.
 export const healthQuery = queryOptions({
   queryKey: ["health"],
-  queryFn: ({ signal }) => fetchHealth(signal),
+  queryFn: async ({ signal }) => {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/health`, {
+      signal,
+    });
+    if (!response.ok) {
+      throw new Error(`API responded with ${String(response.status)}`);
+    }
+    return null;
+  },
 });
