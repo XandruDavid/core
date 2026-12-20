@@ -8,6 +8,20 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-26.04-arm
+    # The tests use a real database, set up like compose.yaml's and reached through .env.example.
+    services:
+      postgres:
+        image: postgres:18
+        ports:
+          - "3502:5432"
+        env:
+          POSTGRES_USER: core
+          POSTGRES_PASSWORD: core
+          POSTGRES_DB: core
+        options: >-
+          --health-cmd "pg_isready -U core"
+          --health-interval 2s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
         with:
