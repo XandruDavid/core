@@ -18,7 +18,8 @@ export default defineConfig(
     ],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        // Experimental: type information from TypeScript 7 (tsgo) instead of the classic TS 6 API.
+        projectService: { EXPERIMENTAL_backend: "tsgo" },
         tsconfigRootDir: import.meta.dirname,
       },
     },
