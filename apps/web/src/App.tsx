@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchHealth } from "./health.ts";
+import { fetchHealth } from "./health/health.ts";
 
 type Health =
   { state: "loading" } | { state: "ok" } | { state: "error"; message: string };
