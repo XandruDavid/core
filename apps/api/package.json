@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env dist/main.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env dist/database/migrate.js",
+    "db:studio": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs studio",
     "auth:generate": "auth generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
     "test": "vitest run",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
