@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history, so the push's previous commit is available to diff against.
+          fetch-depth: 0
       # Installs pnpm (from packageManager) and Node (from .nvmrc), then runs a frozen pnpm install.
       - uses: pnpm/setup@v3
         with:
@@ -20,3 +23,13 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+      # On pushes to main that touch .railway/, apply the infrastructure to production. Railway
+      # deploys a commit only once CI passes, so infrastructure lands before the code that needs it.
+      # Without --confirm-destructive, changes that delete resources fail and must be applied by hand.
+      - id: changes
+        if: github.event_name == 'push'
+        run: git diff --quiet ${{ github.event.before }} HEAD -- .railway || echo "railway=true" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.railway
+        run: pnpm exec railway config apply --yes
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
