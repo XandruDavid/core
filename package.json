@@ -14,9 +14,9 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@typescript/native": "catalog:",
     "oxlint": "1.98.0",
     "prettier": "3.10.3",
-    "tsrs": "7.1.0"
+    "tsrs": "7.1.0",
+    "typescript": "catalog:"
   }
 }

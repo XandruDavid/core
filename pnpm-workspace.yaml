@@ -3,9 +3,5 @@ packages:
 
 # Shared dependency versions, referenced from package.json as "catalog:".
 catalog:
-  # TypeScript 7 (native) provides `tsc`. Type-aware linting uses oxlint's own TS 7.1 port (tsrs).
-  "@typescript/native": npm:typescript@7.1.2
-  # Only apps/api installs `typescript`, kept on TS 6 because the Nest CLI (nest build / start /
-  # generate) loads the classic compiler API, which TS 7 doesn't have.
-  typescript: npm:@typescript/typescript6@6.0.2
+  typescript: 7.1.2
   "@types/node": ^26.6.12
