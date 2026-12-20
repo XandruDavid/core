@@ -3,14 +3,13 @@ import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient } from "./auth-client.ts";
 
-// Plain-language descriptions of the scopes the API offers MCP clients.
+// Plain-language descriptions of the scopes the API offers MCP clients, listed in
+// apps/api/src/auth/auth.ts.
 const scopeDescriptions: Record<string, string> = {
   openid: "Confirm who you are",
   profile: "See your name",
   email: "See your email address",
   offline_access: "Stay connected without asking you again",
-  "tasks:read": "Read your tasks",
-  "tasks:write": "Create and change your tasks",
 };
 
 export interface ConsentSearch {

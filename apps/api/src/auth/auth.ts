@@ -13,10 +13,6 @@ const { BETTER_AUTH_URL, WEB_ORIGIN } = env;
 // The MCP endpoint. Access tokens issued to MCP clients are valid for this audience only.
 export const mcpResource = `${BETTER_AUTH_URL}/mcp`;
 
-// What MCP clients may ask for; each is shown on the consent page. Per domain and action, so a
-// client can be allowed to add tasks without reading finances.
-export const mcpScopes = ["tasks:read", "tasks:write"] as const;
-
 export const auth = betterAuth({
   baseURL: BETTER_AUTH_URL,
   database: drizzleAdapter(db, { provider: "pg", schema }),
@@ -36,7 +32,9 @@ export const auth = betterAuth({
       resource: mcpResource,
       loginPage: `${WEB_ORIGIN}/sign-in`,
       consentPage: `${WEB_ORIGIN}/consent`,
-      scopes: ["openid", "profile", "email", "offline_access", ...mcpScopes],
+      // What MCP clients may ask for. Add domain scopes per action (e.g. tasks:read, tasks:write)
+      // once the domain exists, with a description in the web app's consent page.
+      scopes: ["openid", "profile", "email", "offline_access"],
       // Only the user-approved flow and token refresh; no machine-only client_credentials grant.
       grantTypes: ["authorization_code", "refresh_token"],
     }),
