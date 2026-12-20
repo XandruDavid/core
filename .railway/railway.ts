@@ -14,12 +14,16 @@ export default defineRailway(() => {
     },
   });
 
-  // Served as a Railway Website (static, from the CDN). Website type, output directory
-  // (apps/web/dist) and fallback file (index.html) are dashboard settings: the IaC SDK has none.
+  // A Railway Website: its static build is served from the CDN, with no container. The SDK
+  // can't create a Website, so this service was created with `railway up --website`.
   const web = service("web", {
     source: repo,
     build: "pnpm --filter web build",
+    // Websites are served by Railway's CDN; without this, apply would turn it off.
+    cdn: { enabled: true },
     env: {
+      // Tells Railpack where the SPA build lands, since we build from the repo root.
+      RAILPACK_SPA_OUTPUT_DIR: "apps/web/dist",
       VITE_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
     },
   });
