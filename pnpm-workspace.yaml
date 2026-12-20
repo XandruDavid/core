@@ -1,9 +1,11 @@
 packages:
   - apps/*
 
-# The Railway CLI downloads its binary in a postinstall script.
+# Install scripts pnpm may run: the Railway CLI downloads its binary in one; esbuild (via
+# drizzle-kit) works without its own.
 allowBuilds:
   "@railway/cli": true
+  esbuild: false
 
 # Shared dependency versions, referenced from package.json as "catalog:".
 catalog:

@@ -1,0 +1,19 @@
+# Local Postgres for development, matching production's major version. `pnpm dev` starts it.
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - "3502:5432"
+    environment:
+      POSTGRES_USER: core
+      POSTGRES_PASSWORD: core
+      POSTGRES_DB: core
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "core"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  postgres:

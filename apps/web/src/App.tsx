@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { authClient } from "./auth/auth-client.ts";
 import { fetchHealth } from "./health/health.ts";
 
 type Health =
@@ -16,6 +17,7 @@ function describe(health: Health): string {
 }
 
 export function App() {
+  const { data: session } = authClient.useSession();
   const [health, setHealth] = useState<Health>({ state: "loading" });
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function App() {
     <main>
       <h1>core</h1>
       <p>API health: {describe(health)}</p>
+      <p>Signed in as: {session?.user.name}</p>
     </main>
   );
 }

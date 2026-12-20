@@ -10,12 +10,17 @@ export default defineRailway(() => {
     source: repo,
     build: "pnpm --filter api build",
     start: "pnpm --filter api start",
+    // Runs pending migrations before the new version goes live; a failure stops the deploy.
+    preDeploy: "pnpm --filter api db:migrate",
     healthcheck: "/health",
     domains: ["core-api.xandrudavid.com"],
     env: {
       WEB_ORIGIN: "https://core-app.xandrudavid.com",
       // Postgres's private-network URL, reachable only from services in this project.
       DATABASE_URL: db.env.DATABASE_URL,
+      BETTER_AUTH_URL: "https://core-api.xandrudavid.com",
+      // Generated once by Railway and sealed: never shown in the dashboard, plans or the repo.
+      BETTER_AUTH_SECRET: { generator: "${{secret(64)}}", isSealed: true },
     },
   });
 
