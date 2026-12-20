@@ -1,12 +1,16 @@
+import { existsSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 
+// Load the repo-root env files like `pnpm start` does; the first file loaded wins, so .env
+// overrides .env.example.
+for (const file of ["../../.env", "../../.env.example"]) {
+  const path = new URL(file, import.meta.url);
+  if (existsSync(path)) process.loadEnvFile(path);
+}
+
 export default defineConfig({
-  // Resolves the path aliases declared in tsconfig.json, including the ones
-  // added by `nest g library`. Requires Vite 8, which ships this option.
-  resolve: { tsconfigPaths: true },
   test: {
     globals: true,
-    root: "./",
-    include: ["**/*.spec.ts"],
+    include: ["src/**/*.spec.ts", "test/**/*.e2e-spec.ts"],
   },
 });

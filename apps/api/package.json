@@ -14,7 +14,6 @@
     "db:studio": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs studio",
     "auth:generate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/auth/dist/index.mjs generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
     "test": "vitest run",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
