@@ -44,7 +44,10 @@ jobs:
       - id: changes
         if: github.event_name == 'push'
         run: git diff --quiet ${{ github.event.before }} HEAD -- .railway || echo "railway=true" >> "$GITHUB_OUTPUT"
+      # Runs the CLI's own bin on the runner's Node: railway/iac checks the CLI version with
+      # `$_ --version`, which under bunx is Bun's, and Bun invoked as `node` drops the file argument
+      # the CLI evaluates railway.ts with.
       - if: steps.changes.outputs.railway
-        run: bunx --bun railway config apply --yes
+        run: node_modules/.bin/railway config apply --yes
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
