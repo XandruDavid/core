@@ -27,19 +27,17 @@ jobs:
         with:
           # Full history, so the push's previous commit is available to diff against.
           fetch-depth: 0
-      # Installs pnpm (from packageManager) and Node (from .nvmrc), then runs a frozen pnpm install.
-      - uses: pnpm/setup@v3
-        with:
-          cache: true
-          require-lockfile: true
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm build
-      - run: pnpm --filter api db:migrate
+      # Installs the Bun version from packageManager.
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run build
+      - run: bun --filter api db:migrate
         env:
           DATABASE_URL: postgres://core:core@localhost:3502/core
-      - run: pnpm test
+      - run: bun run test
       # On pushes to main that touch .railway/, apply the infrastructure to production. Railway
       # deploys a commit only once CI passes, so infrastructure lands before the code that needs it.
       # Without --confirm-destructive, changes that delete resources fail and must be applied by hand.
@@ -47,6 +45,6 @@ jobs:
         if: github.event_name == 'push'
         run: git diff --quiet ${{ github.event.before }} HEAD -- .railway || echo "railway=true" >> "$GITHUB_OUTPUT"
       - if: steps.changes.outputs.railway
-        run: pnpm exec railway config apply --yes
+        run: bunx railway config apply --yes
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
