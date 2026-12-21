@@ -1,6 +1,12 @@
-// Resets a demo user with a few months of finance data, for playing around in local dev:
+// Resets a demo user with five years of finance history, for playing around in local dev:
 // `bun run db:seed`, then sign in as demo@example.com / password. Data goes through the services,
-// so it follows the same rules as the API's.
+// so it follows the same rules as the API's. Randomness is seeded, so every reset gives the same
+// data (relative to today).
+//
+// The story: a checking account that starts near 4k; a net salary of 2.1k in the first year, 3.3k
+// in the second and 4.3k after; rent around 23% of salary; everyday spending that grows with
+// income, 1–10% of it uncategorised each month; a 6k furniture purchase a year ago, partly paid
+// with a 5k loan repaid over 24 months; and 350 a month invested over the last 21 months.
 import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { user } from "../auth/auth.schema.ts";
@@ -9,6 +15,7 @@ import { AccountService } from "../finance/accounts/account.service.ts";
 import { CategoryService } from "../finance/categories/category.service.ts";
 import { CategoryGroupService } from "../finance/categories/category-group.service.ts";
 import { PayeeService } from "../finance/payees/payee.service.ts";
+import type { CreateTransactionInput } from "../finance/transactions/transaction.contract.ts";
 import { TransactionService } from "../finance/transactions/transaction.service.ts";
 import { db } from "./database.ts";
 
@@ -31,127 +38,276 @@ const categories = new CategoryService();
 const payees = new PayeeService();
 const transactions = new TransactionService();
 
-const account = async (
-  name: string,
-  type: "checking" | "savings" | "cash" | "investment",
-) => (await accounts.create(userId, { name, type })).id;
-const n26 = await account("N26", "checking");
-const savings = await account("N26 Savings", "savings");
-const cash = await account("Cash", "cash");
-const trading = await account("Trading 212", "investment");
+// Mulberry32: small, fast and seedable.
+let seed = 20211221;
+function random() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (min: number, max: number) => min + random() * (max - min);
+const integer = (min: number, max: number) => Math.floor(between(min, max + 1));
+function pick<T>(items: readonly T[]): T {
+  const item = items[Math.floor(random() * items.length)];
+  if (item === undefined) throw new Error("Nothing to pick from");
+  return item;
+}
 
-// Category groups with their categories, by name.
+const n26 = (await accounts.create(userId, { name: "N26", type: "checking" }))
+  .id;
+const trading = (
+  await accounts.create(userId, { name: "Trading 212", type: "investment" })
+).id;
+const loan = (
+  await accounts.create(userId, { name: "Consumer loan", type: "loan" })
+).id;
+
 const tree = {
-  Income: ["Salary"],
-  Housing: ["Rent", "Utilities"],
+  Income: ["Salary", "Other income"],
+  Housing: ["Rent", "Utilities", "Internet & phone"],
   Food: ["Groceries", "Eating out"],
-  Transport: ["Public transport"],
-  Subscriptions: ["Software", "Streaming"],
-  Leisure: ["Going out", "Investing"],
+  Transport: ["Public transport", "Trains & buses"],
+  Shopping: ["Clothing", "Household", "Electronics", "Furniture"],
+  Health: ["Pharmacy", "Fitness"],
+  Leisure: ["Going out", "Hobbies", "Streaming"],
+  Financial: ["Investing", "Loan repayment"],
 };
-const category: Record<string, string> = {};
-for (const [groupName, names] of Object.entries(tree)) {
+const category = new Map<string, string>();
+for (const [name, children] of Object.entries(tree)) {
   const group = await groups.create(userId, {
-    name: groupName,
-    isIncome: groupName === "Income",
+    name,
+    isIncome: name === "Income",
   });
-  for (const name of names) {
-    category[name] = (
-      await categories.create(userId, { groupId: group.id, name })
-    ).id;
-  }
-}
-
-const payee: Record<string, string> = {};
-for (const name of [
-  "Acme GmbH",
-  "Landlord",
-  "Stadtwerke",
-  "Rewe",
-  "Lidl",
-  "Vapiano",
-  "MVG",
-  "Apple",
-  "Netflix",
-  "Bar Centrale",
-]) {
-  payee[name] = (await payees.create(userId, { name })).id;
-}
-
-// Three months back from today, on fixed days of the month; days still ahead are skipped.
-const today = new Date();
-const day = (monthsAgo: number, dayOfMonth: number) =>
-  new Date(
-    Date.UTC(today.getFullYear(), today.getMonth() - monthsAgo, dayOfMonth),
-  )
-    .toISOString()
-    .slice(0, 10);
-const todayDate = day(0, today.getDate());
-
-for (let m = 3; m >= 0; m--) {
-  const add = async (
-    dayOfMonth: number,
-    amount: number,
-    rest: {
-      payee?: string;
-      category?: string;
-      accountId?: string;
-      transferAccountId?: string;
-      notes?: string;
-    } = {},
-  ) => {
-    const date = day(m, dayOfMonth);
-    if (date > todayDate) return;
-    await transactions.create(userId, {
-      accountId: rest.accountId ?? n26,
-      date,
-      amount,
-      payeeId: rest.payee && payee[rest.payee],
-      categoryId: rest.category && category[rest.category],
-      transferAccountId: rest.transferAccountId,
-      notes: rest.notes,
+  for (const child of children) {
+    const { id } = await categories.create(userId, {
+      groupId: group.id,
+      name: child,
     });
-  };
-
-  await add(1, -135000, { payee: "Landlord", category: "Rent" });
-  await add(1, -1099, { payee: "Apple", category: "Software" });
-  await add(3, -1399, { payee: "Netflix", category: "Streaming" });
-  await add(4, -5800, { payee: "MVG", category: "Public transport" });
-  await add(15, -9500, { payee: "Stadtwerke", category: "Utilities" });
-  await add(28, 420000, { payee: "Acme GmbH", category: "Salary" });
-  await add(28, -50000, { transferAccountId: savings });
-  await add(29, -30000, { transferAccountId: trading, category: "Investing" });
-  await add(2, -10000, { transferAccountId: cash, notes: "ATM" });
-
-  for (const [dayOfMonth, store, amount] of [
-    [2, "Rewe", 4312 + m * 517],
-    [9, "Lidl", 2876 + m * 233],
-    [16, "Rewe", 5120 - m * 311],
-    [23, "Lidl", 3349 + m * 127],
-  ] as const) {
-    await add(dayOfMonth, -amount, { payee: store, category: "Groceries" });
+    category.set(child, id);
   }
-  await add(12, -2450 - m * 180, { payee: "Vapiano", category: "Eating out" });
-  await add(20, -3600, {
-    accountId: cash,
-    category: "Going out",
-    notes: "Drinks",
-  });
-  // Left uncategorised, for review.
-  await add(25, -4780 - m * 90, { payee: "Bar Centrale" });
+}
+const payee = new Map<string, string>();
+async function payeeId(name: string) {
+  let id = payee.get(name);
+  if (!id) {
+    id = (await payees.create(userId, { name })).id;
+    payee.set(name, id);
+  }
+  return id;
 }
 
-// A split purchase: one receipt, two categories.
-await transactions.create(userId, {
-  accountId: n26,
-  date: day(1, 18),
-  amount: -8640,
-  payeeId: payee["Rewe"],
-  splits: [
-    { amount: -6240, categoryId: category["Groceries"] },
-    { amount: -2400, categoryId: category["Going out"], notes: "Party drinks" },
-  ],
-});
+// Everyday spending: each category's share of what's left after fixed costs and saving, how many
+// payments a month, and where they go.
+const spending = [
+  {
+    category: "Groceries",
+    share: 0.3,
+    count: [8, 12],
+    payees: ["Rewe", "Lidl", "Aldi Süd", "Edeka"],
+  },
+  {
+    category: "Eating out",
+    share: 0.14,
+    count: [3, 7],
+    payees: [
+      "Lieferando",
+      "Vapiano",
+      "Café Luitpold",
+      "Sushi Bar Ume",
+      "Burger King",
+    ],
+  },
+  {
+    category: "Going out",
+    share: 0.11,
+    count: [2, 5],
+    payees: ["Bar Centrale", "Mathäser Kino", "Ticketmaster"],
+  },
+  {
+    category: "Clothing",
+    share: 0.09,
+    count: [0, 2],
+    payees: ["Zalando", "Uniqlo", "H&M"],
+  },
+  {
+    category: "Household",
+    share: 0.08,
+    count: [1, 3],
+    payees: ["dm", "IKEA", "Amazon"],
+  },
+  {
+    category: "Pharmacy",
+    share: 0.05,
+    count: [0, 2],
+    payees: ["Apotheke am Markt", "dm"],
+  },
+  {
+    category: "Hobbies",
+    share: 0.09,
+    count: [0, 3],
+    payees: ["Thalia", "Steam", "Decathlon"],
+  },
+  {
+    category: "Electronics",
+    share: 0.06,
+    count: [0, 1],
+    payees: ["MediaMarkt", "Amazon"],
+  },
+  {
+    category: "Trains & buses",
+    share: 0.08,
+    count: [0, 2],
+    payees: ["Deutsche Bahn", "FlixBus"],
+  },
+] as const;
+
+// Each year of the story: net salary, employer, landlord and utilities, and the share of salary
+// left unspent. Rent is about 23% of salary.
+const years = [
+  {
+    salary: 210000,
+    employer: "Acme GmbH",
+    landlord: "Hausverwaltung Berger",
+    utilities: 5500,
+    saved: 0,
+  },
+  {
+    salary: 330000,
+    employer: "Brightwave GmbH",
+    landlord: "Wohnbau Nord GmbH",
+    utilities: 7500,
+    saved: 0.08,
+  },
+  {
+    salary: 430000,
+    employer: "Brightwave GmbH",
+    landlord: "Immobilien Krüger",
+    utilities: 9000,
+    saved: 0.12,
+  },
+];
+
+const today = new Date();
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const todayDate = isoDate(today);
+const months = 60;
+
+let created = 0;
+for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
+  const index = months - 1 - monthsAgo;
+  const year = years[Math.min(Math.floor(index / 12), years.length - 1)];
+  if (!year) throw new Error("No year");
+  const first = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsAgo, 1),
+  );
+  const daysInMonth = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  const day = (dayOfMonth: number) =>
+    isoDate(
+      new Date(
+        Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), dayOfMonth),
+      ),
+    );
+
+  type Row = Omit<CreateTransactionInput, "payeeId" | "categoryId"> & {
+    payee?: string;
+    category?: string;
+  };
+  const rows: Row[] = [];
+  const add = (dayOfMonth: number, amount: number, rest: Partial<Row> = {}) =>
+    rows.push({ accountId: n26, date: day(dayOfMonth), amount, ...rest });
+
+  if (index === 0) {
+    add(1, Math.round(between(3800, 4200)) * 100, {
+      category: "Other income",
+      notes: "Starting balance",
+    });
+  }
+  const rent = Math.round((year.salary * 0.23) / 1000) * 1000;
+  add(1, -rent, { payee: year.landlord, category: "Rent" });
+  add(2, -4900, {
+    payee: "MVG",
+    category: "Public transport",
+    notes: "Deutschlandticket",
+  });
+  add(5, -3995, { payee: "Telekom", category: "Internet & phone" });
+  add(8, -1499, { payee: "O2", category: "Internet & phone" });
+  add(12, -1399, { payee: "Netflix", category: "Streaming" });
+  add(15, -year.utilities, {
+    payee: "Stadtwerke München",
+    category: "Utilities",
+  });
+  add(20, -1099, { payee: "Spotify", category: "Streaming" });
+  add(27, year.salary, { payee: year.employer, category: "Salary" });
+  const fixed = rent + 4900 + 3995 + 1499 + 1399 + year.utilities + 1099;
+
+  // The furniture a year ago: 1k of our own money and a 5k loan, repaid in 24 monthly payments.
+  if (monthsAgo === 12) {
+    add(10, -500000, {
+      accountId: loan,
+      transferAccountId: n26,
+      notes: "Loan payout",
+    });
+    add(11, -600000, {
+      payee: "XXXLutz",
+      category: "Furniture",
+      notes: "Sofa, bed and wardrobe",
+    });
+  }
+  if (monthsAgo < 12) {
+    add(1, -20833, { transferAccountId: loan, category: "Loan repayment" });
+  }
+  if (monthsAgo < 21) {
+    add(5, -35000, {
+      transferAccountId: trading,
+      category: "Investing",
+      notes: "ETF savings plan",
+    });
+  }
+
+  // Everyday spending, with 1–10% of it left uncategorised for review.
+  const budget = year.salary * (1 - year.saved) - fixed;
+  const everyday: Row[] = [];
+  for (const { category, share, count, payees } of spending) {
+    const n = integer(count[0], count[1]);
+    const weights = Array.from({ length: n }, () => between(0.5, 1.5));
+    const total = budget * share * between(0.75, 1.25);
+    const sum = weights.reduce((a, b) => a + b, 0);
+    for (const weight of weights) {
+      everyday.push({
+        accountId: n26,
+        date: day(integer(1, daysInMonth)),
+        amount: -Math.round((total * weight) / sum),
+        payee: pick(payees),
+        category,
+      });
+    }
+  }
+  const uncategorised = Math.max(
+    1,
+    Math.round(everyday.length * between(0.01, 0.1)),
+  );
+  for (const row of everyday
+    .toSorted(() => random() - 0.5)
+    .slice(0, uncategorised)) {
+    delete row.category;
+  }
+  rows.push(...everyday);
+
+  for (const { payee: name, category: categoryName, ...row } of rows.toSorted(
+    (a, b) => a.date.localeCompare(b.date),
+  )) {
+    if (row.date > todayDate) continue;
+    await transactions.create(userId, {
+      ...row,
+      payeeId: name && (await payeeId(name)),
+      categoryId: categoryName && category.get(categoryName),
+    });
+    created++;
+  }
+}
 
 await db.$client.close();
-console.log(`Seeded ${email} / ${password}`);
+console.log(`Seeded ${email} / ${password} with ${created} transactions`);
