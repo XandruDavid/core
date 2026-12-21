@@ -1,8 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { DbProvider } from "@tanstack/react-db";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { queryClient, router } from "./router.tsx";
+import { dbClient, queryClient, router } from "./router.tsx";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -12,7 +13,9 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <DbProvider client={dbClient}>
+        <RouterProvider router={router} />
+      </DbProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

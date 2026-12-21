@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { SignOutButton } from "../auth/sign-out-button.tsx";
 import { healthQuery } from "../health/health-query.ts";
 
@@ -17,6 +17,9 @@ export function HomePage() {
           : health.isError
             ? `unreachable (${health.error.message})`
             : "ok"}
+      </p>
+      <p>
+        <Link to="/finance">Finance</Link>
       </p>
       <p>
         Signed in as: {session.user.name} <SignOutButton />
