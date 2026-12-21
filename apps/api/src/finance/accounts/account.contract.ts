@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 // The account API's shapes, shared by the REST controller and the MCP tools. Kept free of
 // server imports so the web app can use them too.
 
@@ -17,6 +18,7 @@ export const account = z.object({
   type: z.enum(accountTypes),
   onBudget: z.boolean(),
   closed: z.boolean(),
+  balance: z.int().describe("In cents: the sum of the account's transactions"),
 });
 export type Account = z.infer<typeof account>;
 

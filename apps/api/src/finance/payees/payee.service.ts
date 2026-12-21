@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
-import { payees } from "../finance.schema.ts";
+import { payees, transactions } from "../finance.schema.ts";
 import type {
   CreatePayeeInput,
   Payee,
@@ -60,11 +60,20 @@ export class PayeeService {
     return found(row, notFound);
   }
 
+  // Its transactions are left without a payee.
   async remove(userId: string, id: string): Promise<void> {
-    const [row] = await db
-      .delete(payees)
-      .where(and(eq(payees.id, id), eq(payees.userId, userId)))
-      .returning({ id: payees.id });
-    found(row, notFound);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(transactions)
+        .set({ payeeId: null })
+        .where(
+          and(eq(transactions.userId, userId), eq(transactions.payeeId, id)),
+        );
+      const [row] = await tx
+        .delete(payees)
+        .where(and(eq(payees.id, id), eq(payees.userId, userId)))
+        .returning({ id: payees.id });
+      found(row, notFound);
+    });
   }
 }

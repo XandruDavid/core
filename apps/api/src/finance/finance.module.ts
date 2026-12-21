@@ -12,6 +12,9 @@ import { FinanceTools } from "./finance.tools.ts";
 import { PayeeController } from "./payees/payee.controller.ts";
 import { PayeeService } from "./payees/payee.service.ts";
 import { PayeeTools } from "./payees/payee.tools.ts";
+import { TransactionController } from "./transactions/transaction.controller.ts";
+import { TransactionService } from "./transactions/transaction.service.ts";
+import { TransactionTools } from "./transactions/transaction.tools.ts";
 
 @Module({
   controllers: [
@@ -19,6 +22,7 @@ import { PayeeTools } from "./payees/payee.tools.ts";
     CategoryGroupController,
     CategoryController,
     PayeeController,
+    TransactionController,
   ],
   providers: [
     AccountService,
@@ -29,6 +33,8 @@ import { PayeeTools } from "./payees/payee.tools.ts";
     CategoryTools,
     PayeeService,
     PayeeTools,
+    TransactionService,
+    TransactionTools,
     FinanceTools,
   ],
   exports: [FinanceTools],

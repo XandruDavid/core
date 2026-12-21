@@ -1,7 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
+  date,
   foreignKey,
+  index,
   integer,
   pgSchema,
   text,
@@ -9,7 +12,6 @@ import {
   unique,
   uniqueIndex,
   uuid,
-  index,
 } from "drizzle-orm/pg-core";
 import { user } from "../auth/auth.schema.ts";
 import { accountTypes } from "./accounts/account.contract.ts";
@@ -47,7 +49,8 @@ export const accounts = finance.table(
     onBudget: boolean("on_budget").notNull(),
     closed: boolean("closed").notNull().default(false),
   },
-  (table) => [index("account_user_id_idx").on(table.userId)],
+  // The target of transactions' composite foreign key; it also serves lookups by user.
+  (table) => [unique("account_user_id_id_key").on(table.userId, table.id)],
 );
 
 export const categoryGroups = finance.table(
@@ -85,6 +88,7 @@ export const categories = finance.table(
       columns: [table.userId, table.groupId],
       foreignColumns: [categoryGroups.userId, categoryGroups.id],
     }),
+    unique("category_user_id_id_key").on(table.userId, table.id),
     unique("category_user_id_name_key").on(table.userId, table.name),
   ],
 );
@@ -95,5 +99,61 @@ export const payees = finance.table(
     ...owned(),
     name: text("name").notNull(),
   },
-  (table) => [unique("payee_user_id_name_key").on(table.userId, table.name)],
+  (table) => [
+    unique("payee_user_id_id_key").on(table.userId, table.id),
+    unique("payee_user_id_name_key").on(table.userId, table.name),
+  ],
+);
+
+export const transactions = finance.table(
+  "transaction",
+  {
+    ...owned(),
+    accountId: uuid("account_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    // In cents; negative for money going out.
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    payeeId: uuid("payee_id"),
+    categoryId: uuid("category_id"),
+    notes: text("notes"),
+    // Set on the parts of a split transaction: the transaction they split.
+    parentId: uuid("parent_id"),
+    // Set on both sides of a transfer: the other side, in the other account.
+    transferId: uuid("transfer_id"),
+  },
+  // Every reference includes user_id, so a transaction can only point at the same user's rows.
+  (table) => [
+    unique("transaction_user_id_id_key").on(table.userId, table.id),
+    foreignKey({
+      name: "transaction_account_fk",
+      columns: [table.userId, table.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "transaction_payee_fk",
+      columns: [table.userId, table.payeeId],
+      foreignColumns: [payees.userId, payees.id],
+    }),
+    foreignKey({
+      name: "transaction_category_fk",
+      columns: [table.userId, table.categoryId],
+      foreignColumns: [categories.userId, categories.id],
+    }),
+    foreignKey({
+      name: "transaction_parent_fk",
+      columns: [table.userId, table.parentId],
+      foreignColumns: [table.userId, table.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "transaction_transfer_fk",
+      columns: [table.userId, table.transferId],
+      foreignColumns: [table.userId, table.id],
+    }),
+    index("transaction_account_date_idx").on(
+      table.userId,
+      table.accountId,
+      table.date,
+    ),
+    index("transaction_date_idx").on(table.userId, table.date),
+  ],
 );

@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
-import { categories } from "../finance.schema.ts";
+import { categories, transactions } from "../finance.schema.ts";
 import type {
   Category,
   CreateCategoryInput,
@@ -66,11 +66,20 @@ export class CategoryService {
     return found(row, notFound);
   }
 
+  // Its transactions become uncategorised.
   async remove(userId: string, id: string): Promise<void> {
-    const [row] = await db
-      .delete(categories)
-      .where(and(eq(categories.id, id), eq(categories.userId, userId)))
-      .returning({ id: categories.id });
-    found(row, notFound);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(transactions)
+        .set({ categoryId: null })
+        .where(
+          and(eq(transactions.userId, userId), eq(transactions.categoryId, id)),
+        );
+      const [row] = await tx
+        .delete(categories)
+        .where(and(eq(categories.id, id), eq(categories.userId, userId)))
+        .returning({ id: categories.id });
+      found(row, notFound);
+    });
   }
 }
