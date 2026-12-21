@@ -32,9 +32,16 @@ export const auth = betterAuth({
       resource: mcpResource,
       loginPage: `${WEB_ORIGIN}/sign-in`,
       consentPage: `${WEB_ORIGIN}/consent`,
-      // What MCP clients may ask for. Add domain scopes per action (e.g. tasks:read, tasks:write)
-      // once the domain exists, with a description in the web app's consent page.
-      scopes: ["openid", "profile", "email", "offline_access"],
+      // What MCP clients may ask for. Each domain adds a read and a write scope, with a description
+      // in the web app's consent page; MCP tools require them through scopeChallenge.
+      scopes: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "finance:read",
+        "finance:write",
+      ],
       // Only the user-approved flow and token refresh; no machine-only client_credentials grant.
       grantTypes: ["authorization_code", "refresh_token"],
     }),

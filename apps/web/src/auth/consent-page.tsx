@@ -10,6 +10,8 @@ const scopeDescriptions: Record<string, string> = {
   profile: "See your name",
   email: "See your email address",
   offline_access: "Stay connected without asking you again",
+  "finance:read": "See your accounts and transactions",
+  "finance:write": "Change your accounts and transactions",
 };
 
 // Better Auth sends you here when an MCP client (e.g. Claude) asks for access. The page URL holds
