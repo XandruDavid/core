@@ -3,6 +3,9 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "exports": {
+    "./*.contract": "./src/*.contract.ts"
+  },
   "scripts": {
     "dev": "PODMAN_COMPOSE_WARNING_LOGS=false podman compose -f ../../compose.yaml up -d --wait && bun --env-file=../../.env.example --env-file=../../.env src/database/migrate.ts && bun --env-file=../../.env.example --env-file=../../.env --watch src/main.ts",
     "start": "bun src/main.ts",
