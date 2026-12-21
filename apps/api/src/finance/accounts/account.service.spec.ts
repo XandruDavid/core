@@ -17,7 +17,6 @@ describe("AccountService", () => {
       type: "checking",
       onBudget: true,
       closed: false,
-      balance: 0,
     });
 
     const updated = await service.update(alice, created.id, { closed: true });

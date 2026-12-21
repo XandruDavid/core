@@ -18,7 +18,6 @@ export const account = z.object({
   type: z.enum(accountTypes),
   onBudget: z.boolean(),
   closed: z.boolean(),
-  balance: z.int().describe("In cents: the sum of the account's transactions"),
 });
 export type Account = z.infer<typeof account>;
 

@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from "@nestjs/common";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
 import { accounts, transactions } from "../finance.schema.ts";
@@ -19,14 +19,11 @@ const conflict = constraintErrors({});
 @Injectable()
 export class AccountService {
   list(userId: string): Promise<Account[]> {
-    return this.select(userId, eq(accounts.userId, userId)).orderBy(
-      asc(accounts.name),
-    );
+    return this.select(eq(accounts.userId, userId)).orderBy(asc(accounts.name));
   }
 
   async get(userId: string, id: string): Promise<Account> {
     const [row] = await this.select(
-      userId,
       and(eq(accounts.id, id), eq(accounts.userId, userId)),
     );
     return found(row, notFound);
@@ -86,20 +83,7 @@ export class AccountService {
       .where(and(eq(accounts.id, id), eq(accounts.userId, userId)));
   }
 
-  // Accounts with their balance: the sum of their transactions, not counting split parts, whose
-  // parent already holds the full amount.
-  private select(userId: string, where: ReturnType<typeof and>) {
-    const balances = db
-      .select({
-        accountId: transactions.accountId,
-        balance: sql<string>`sum(${transactions.amount})`.as("balance"),
-      })
-      .from(transactions)
-      .where(
-        and(eq(transactions.userId, userId), isNull(transactions.parentId)),
-      )
-      .groupBy(transactions.accountId)
-      .as("balances");
+  private select(where: ReturnType<typeof and>) {
     return db
       .select({
         id: accounts.id,
@@ -107,10 +91,8 @@ export class AccountService {
         type: accounts.type,
         onBudget: accounts.onBudget,
         closed: accounts.closed,
-        balance: sql`coalesce(${balances.balance}, 0)`.mapWith(Number),
       })
       .from(accounts)
-      .leftJoin(balances, eq(balances.accountId, accounts.id))
       .where(where)
       .$dynamic();
   }

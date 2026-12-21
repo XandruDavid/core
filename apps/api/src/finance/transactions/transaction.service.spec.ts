@@ -46,8 +46,12 @@ async function setup(userId = alice) {
   return { checking, savings, investment, groceries, household, shop };
 }
 
+// The sum of an account's transactions; split parts aren't listed, so they aren't counted twice.
 const balance = async (userId: string, accountId: string) =>
-  (await accounts.get(userId, accountId)).balance;
+  (await transactions.list(userId, { accountId })).reduce(
+    (sum, { amount }) => sum + amount,
+    0,
+  );
 
 describe("TransactionService", () => {
   it("records, changes and deletes a payment, keeping the balance", async () => {
