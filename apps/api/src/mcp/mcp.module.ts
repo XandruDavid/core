@@ -1,6 +1,11 @@
 import { Module } from "@nestjs/common";
+import { FinanceModule } from "../finance/finance.module.ts";
 import { McpController } from "./mcp.controller.ts";
 import { McpService } from "./mcp.service.ts";
 
-@Module({ controllers: [McpController], providers: [McpService] })
+@Module({
+  imports: [FinanceModule],
+  controllers: [McpController],
+  providers: [McpService],
+})
 export class McpModule {}

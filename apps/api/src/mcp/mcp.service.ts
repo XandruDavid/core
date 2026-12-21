@@ -3,11 +3,18 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { eq } from "drizzle-orm";
 import { user } from "../auth/auth.schema.ts";
 import { db } from "../database/database.ts";
+import { FinanceTools } from "../finance/finance.tools.ts";
+import type { McpTools } from "./mcp-tools.ts";
 
-// Serves MCP requests. A Nest provider, so tools can use other modules' services through its
-// constructor.
+// Serves MCP requests. A Nest provider, so it can take each domain's tools through its constructor.
 @Injectable()
 export class McpService {
+  private readonly tools: McpTools[];
+
+  constructor(finance: FinanceTools) {
+    this.tools = [finance];
+  }
+
   // The default `legacy: "stateless"` also serves 2025-era clients, which Claude still is.
   readonly handler = createMcpHandler(({ authInfo }) => {
     const userId = authInfo?.extra?.["userId"];
@@ -38,6 +45,8 @@ export class McpService {
         };
       },
     );
+
+    for (const tools of this.tools) tools.register(server, userId);
 
     return server;
   }
