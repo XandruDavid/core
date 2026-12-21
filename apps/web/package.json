@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --bun vite",
-    "build": "tsc -b && bun --bun vite build",
-    "preview": "bun --bun vite preview",
+    "dev": "bun --env-file=../../.env.example --env-file=../../.env --bun vite",
+    "build": "tsc -b && bun --env-file=../../.env.example --env-file=../../.env --bun vite build",
+    "preview": "bun --env-file=../../.env.example --env-file=../../.env --bun vite preview",
     "typecheck": "tsc -b"
   },
   "dependencies": {

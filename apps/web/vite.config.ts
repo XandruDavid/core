@@ -1,15 +1,6 @@
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-
-// Load the repo-root env files; the first file loaded wins, so .env overrides .env.example.
-for (const file of ["../../.env", "../../.env.example"]) {
-  // A path string, not a URL: Bun's process.loadEnvFile only accepts strings.
-  const path = fileURLToPath(new URL(file, import.meta.url));
-  if (existsSync(path)) process.loadEnvFile(path);
-}
 
 export default defineConfig({
   plugins: [
