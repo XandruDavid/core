@@ -35,8 +35,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
-      - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter api db:migrate
+        env:
+          DATABASE_URL: postgres://core:core@localhost:3502/core
+      - run: pnpm test
       # On pushes to main that touch .railway/, apply the infrastructure to production. Railway
       # deploys a commit only once CI passes, so infrastructure lands before the code that needs it.
       # Without --confirm-destructive, changes that delete resources fail and must be applied by hand.
