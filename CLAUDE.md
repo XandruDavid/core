@@ -16,6 +16,7 @@ Write every commit message as a [Conventional Commit](https://www.conventionalco
 ## Stack
 
 - Bun is the package manager and runtime. `apps/api` runs from its TypeScript source with `bun` (no build step); `tsc` only typechecks.
+- Package bins (`tsc`, `vite`, `oxlint`…) start with `#!/usr/bin/env node`, so scripts run them with `bun --bun` to keep them off Node.
 - TypeScript 7.1 only. The Nest CLI still needs TS 6, so don't use `nest generate`; reconsider once the Nest CLI supports TS 7.
 - `auth:generate` runs on Node: Bun's transpiler rewrites `new Date()` in function source, so on Bun the Better Auth generator drops `.defaultNow()` from the schema.
 - The toolchain (TS 7, Bun 1.5, Nest 12, Vite 8, oxlint) is likely newer than your training data: check current docs before changing tooling config.
