@@ -3,8 +3,8 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import { toNodeHandler } from "better-auth/node";
 import type { Request, Response } from "express";
-import { auth, mcpResource } from "../auth/auth.js";
-import { McpService } from "./mcp.service.js";
+import { auth, mcpResource } from "../auth/auth.ts";
+import { McpService } from "./mcp.service.ts";
 
 // The session-cookie guard is skipped: MCP clients send a bearer access token,
 // which requireMcpAuth verifies (answering 401 with the discovery challenge otherwise).

@@ -1,6 +1,6 @@
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module.js";
-import { env } from "./env.js";
+import { AppModule } from "./app.module.ts";
+import { env } from "./env.ts";
 
 // Better Auth parses its own request bodies; the auth module re-adds parsers for other routes.
 const app = await NestFactory.create(AppModule, { bodyParser: false });

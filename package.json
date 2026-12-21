@@ -8,8 +8,8 @@
       "apps/*"
     ],
     "catalog": {
-      "typescript": "7.1.2",
-      "@types/node": "^26.6.12"
+      "@types/bun": "^1.5.0",
+      "typescript": "7.1.2"
     }
   },
   "trustedDependencies": [
@@ -18,15 +18,15 @@
   "scripts": {
     "dev": "bun run --parallel --filter '*' dev",
     "build": "bun --filter '*' build",
-    "typecheck": "tsc && bun --filter '*' typecheck",
+    "typecheck": "bun --bun tsc && bun --filter '*' typecheck",
     "test": "bun --filter '*' test",
-    "lint": "oxlint --deny-warnings",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "lint": "bun --bun oxlint --deny-warnings",
+    "format": "bun --bun prettier --write .",
+    "format:check": "bun --bun prettier --check ."
   },
   "devDependencies": {
     "@railway/cli": "5.91.2",
-    "@types/node": "catalog:",
+    "@types/bun": "catalog:",
     "oxlint": "1.98.0",
     "prettier": "3.10.3",
     "railway": "3.26.0",

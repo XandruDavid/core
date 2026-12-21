@@ -1,7 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import { sql } from "drizzle-orm";
-import { db } from "../database/database.js";
+import { db } from "../database/database.ts";
 
 export interface HealthResponse {
   status: "ok";

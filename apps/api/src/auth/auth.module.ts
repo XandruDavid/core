@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
 import { AuthModule as BetterAuthModule } from "@thallesp/nestjs-better-auth";
-import { auth } from "./auth.js";
-import { MeController } from "./me.controller.js";
-import { WellKnownController } from "./well-known.controller.js";
+import { auth } from "./auth.ts";
+import { MeController } from "./me.controller.ts";
+import { WellKnownController } from "./well-known.controller.ts";
 
 // Mounts Better Auth at /api/auth/* and registers a global guard: every route needs a
 // session unless marked @AllowAnonymous().

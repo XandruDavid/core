@@ -1,8 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { eq } from "drizzle-orm";
-import { user } from "../auth/auth.schema.js";
-import { db } from "../database/database.js";
+import { user } from "../auth/auth.schema.ts";
+import { db } from "../database/database.ts";
 
 // Serves MCP requests. A Nest provider, so tools can use other modules' services through its
 // constructor.
