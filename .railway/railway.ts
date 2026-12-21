@@ -8,10 +8,12 @@ export default defineRailway(() => {
 
   const api = service("api", {
     source: repo,
-    build: "pnpm --filter api build",
-    start: "pnpm --filter api start",
+    // Bun runs the TypeScript source directly, so there is nothing to compile: the build step only
+    // typechecks, so a type error still stops the deploy.
+    build: "bun --cwd apps/api run typecheck",
+    start: "bun --cwd apps/api run start",
     // Runs pending migrations before the new version goes live; a failure stops the deploy.
-    preDeploy: "pnpm --filter api db:migrate",
+    preDeploy: "bun --cwd apps/api run db:migrate",
     healthcheck: "/health",
     domains: ["core-api.xandrudavid.com"],
     env: {
@@ -28,7 +30,7 @@ export default defineRailway(() => {
   // can't create a Website, so this service was created with `railway up --website`.
   const web = service("web", {
     source: repo,
-    build: "pnpm --filter web build",
+    build: "bun --cwd apps/web run build",
     domains: ["core-app.xandrudavid.com"],
     // Websites are served by Railway's CDN; without this, apply would turn it off.
     cdn: { enabled: true },
