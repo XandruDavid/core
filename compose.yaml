@@ -1,4 +1,4 @@
-# Local Postgres for development, matching production's major version. `pnpm dev` starts it.
+# Local Postgres for development, matching production's major version. `bun dev` starts it.
 services:
   postgres:
     image: postgres:18
