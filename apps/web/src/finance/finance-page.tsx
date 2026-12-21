@@ -1,3 +1,4 @@
+import { BalanceChart } from "./balance-chart.tsx";
 import { useAccountBalances } from "./balances.ts";
 
 const money = new Intl.NumberFormat(undefined, {
@@ -16,6 +17,8 @@ export function FinancePage() {
   return (
     <main>
       <h1>Finance</h1>
+      <h2>Balances over time</h2>
+      <BalanceChart />
       <h2>Accounts</h2>
       <ul>
         {accounts.map((account) => (
