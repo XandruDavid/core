@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../../.env.example --env-file=../../.env --bun vite",
-    "build": "tsc -b && bun --env-file=../../.env.example --env-file=../../.env --bun vite build",
+    "build": "bun --bun tsc -b && bun --env-file=../../.env.example --env-file=../../.env --bun vite build",
     "preview": "bun --env-file=../../.env.example --env-file=../../.env --bun vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "bun --bun tsc -b"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.31",
@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@tanstack/router-plugin": "1.170.1",
-    "@types/node": "catalog:",
+    "@types/bun": "catalog:",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

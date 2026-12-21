@@ -4,9 +4,9 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth/minimal";
 import { jwt } from "better-auth/plugins";
-import { db } from "../database/database.js";
-import { env } from "../env.js";
-import * as schema from "./auth.schema.js";
+import { db } from "../database/database.ts";
+import { env } from "../env.ts";
+import * as schema from "./auth.schema.ts";
 
 const { BETTER_AUTH_URL, WEB_ORIGIN } = env;
 

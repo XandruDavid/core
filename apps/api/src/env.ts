@@ -9,7 +9,7 @@ const schema = z.object({
   BETTER_AUTH_URL: z.url(),
 });
 
-const result = schema.safeParse(process.env);
+const result = schema.safeParse(Bun.env);
 if (!result.success) {
   throw new Error(
     `Invalid environment (see .env.example):\n${z.prettifyError(result.error)}`,

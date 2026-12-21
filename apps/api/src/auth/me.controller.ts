@@ -1,6 +1,6 @@
 import { Controller, Get } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
-import type { auth } from "./auth.js";
+import type { auth } from "./auth.ts";
 
 @Controller("me")
 export class MeController {

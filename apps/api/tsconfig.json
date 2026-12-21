@@ -1,11 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "module": "nodenext",
-    "target": "es2023",
-    "types": ["vitest/globals", "node"],
+    "types": ["bun", "vitest/globals"],
+    // Nest's dependency injection needs the legacy decorators and their type metadata.
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "noEmit": true
+    "emitDecoratorMetadata": true
   }
 }
