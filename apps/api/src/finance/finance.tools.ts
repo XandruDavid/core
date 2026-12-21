@@ -2,14 +2,22 @@ import { Injectable } from "@nestjs/common";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { McpTools } from "../mcp/mcp-tools.ts";
 import { AccountTools } from "./accounts/account.tools.ts";
+import { CategoryTools } from "./categories/category.tools.ts";
+import { CategoryGroupTools } from "./categories/category-group.tools.ts";
+import { PayeeTools } from "./payees/payee.tools.ts";
 
 // The finance domain's MCP tools, registered by McpService.
 @Injectable()
 export class FinanceTools implements McpTools {
   private readonly tools: McpTools[];
 
-  constructor(accounts: AccountTools) {
-    this.tools = [accounts];
+  constructor(
+    accounts: AccountTools,
+    groups: CategoryGroupTools,
+    categories: CategoryTools,
+    payees: PayeeTools,
+  ) {
+    this.tools = [accounts, groups, categories, payees];
   }
 
   register(server: McpServer, userId: string): void {

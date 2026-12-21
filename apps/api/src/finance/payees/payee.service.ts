@@ -1,0 +1,70 @@
+import { Injectable } from "@nestjs/common";
+import { and, asc, eq } from "drizzle-orm";
+import { db } from "../../database/database.ts";
+import { conflicts, found } from "../../database/errors.ts";
+import { payees } from "../finance.schema.ts";
+import type {
+  CreatePayeeInput,
+  Payee,
+  UpdatePayeeInput,
+} from "./payee.contract.ts";
+
+// The columns a payee is returned with; internal ones like user_id stay out.
+const columns = { id: payees.id, name: payees.name };
+
+const notFound = "Payee not found";
+const conflict = conflicts({
+  payee_user_id_name_key: "A payee with this name exists",
+});
+
+// Every method takes the acting user's id first and only sees that user's payees.
+@Injectable()
+export class PayeeService {
+  list(userId: string): Promise<Payee[]> {
+    return db
+      .select(columns)
+      .from(payees)
+      .where(eq(payees.userId, userId))
+      .orderBy(asc(payees.name));
+  }
+
+  async get(userId: string, id: string): Promise<Payee> {
+    const [row] = await db
+      .select(columns)
+      .from(payees)
+      .where(and(eq(payees.id, id), eq(payees.userId, userId)));
+    return found(row, notFound);
+  }
+
+  async create(userId: string, input: CreatePayeeInput): Promise<Payee> {
+    const [row] = await db
+      .insert(payees)
+      .values({ ...input, userId })
+      .returning(columns)
+      .catch(conflict);
+    return found(row, notFound);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: UpdatePayeeInput,
+  ): Promise<Payee> {
+    if (Object.keys(input).length === 0) return this.get(userId, id);
+    const [row] = await db
+      .update(payees)
+      .set(input)
+      .where(and(eq(payees.id, id), eq(payees.userId, userId)))
+      .returning(columns)
+      .catch(conflict);
+    return found(row, notFound);
+  }
+
+  async remove(userId: string, id: string): Promise<void> {
+    const [row] = await db
+      .delete(payees)
+      .where(and(eq(payees.id, id), eq(payees.userId, userId)))
+      .returning({ id: payees.id });
+    found(row, notFound);
+  }
+}
