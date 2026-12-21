@@ -8,6 +8,7 @@
     "start": "bun src/main.ts",
     "db:generate": "bun run --bun drizzle-kit generate",
     "db:migrate": "bun src/database/migrate.ts",
+    "db:seed": "bun --env-file=../../.env.example --env-file=../../.env src/database/seed.ts",
     "db:studio": "bun run --env-file=../../.env.example --env-file=../../.env --bun drizzle-kit studio",
     "auth:generate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/auth/dist/index.mjs generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
     "test": "bun --env-file=../../.env.example --env-file=../../.env --bun vitest run",
