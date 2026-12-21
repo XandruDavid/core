@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
-import { conflicts, found } from "../../database/errors.ts";
+import { constraintErrors, found } from "../../database/errors.ts";
 import { accounts } from "../finance.schema.ts";
 import type {
   Account,
@@ -22,7 +22,7 @@ const columns = {
 const offBudgetTypes = new Set<Account["type"]>(["investment", "loan"]);
 
 const notFound = "Account not found";
-const conflict = conflicts({});
+const conflict = constraintErrors({});
 
 // Every method takes the acting user's id first and only sees that user's accounts.
 @Injectable()

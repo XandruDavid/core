@@ -9,17 +9,26 @@ export function found<T>(row: T | undefined, message: string): T {
   return row;
 }
 
-// A catch handler turning unique-constraint violations into 409s: `messages` maps constraint
-// names to the message for each. A taken primary key (an id the client chose) is always a 409.
-export function conflicts(messages: Record<string, string>) {
+// A catch handler turning constraint violations into HTTP errors, with `messages` mapping each
+// constraint's name to its message:
+// - a unique violation becomes a 409; a taken primary key (an id the client chose) always does;
+// - a foreign key violation on insert or update, i.e. a reference to a row that is missing or
+//   another user's, becomes a 404.
+export function constraintErrors(messages: Record<string, string>) {
   return (error: unknown): never => {
     const cause = error instanceof DrizzleQueryError ? error.cause : undefined;
-    if (cause instanceof SQL.PostgresError && cause.errno === "23505") {
+    if (cause instanceof SQL.PostgresError) {
       const constraint = cause.constraint ?? "";
-      const message =
-        messages[constraint] ??
-        (constraint.endsWith("_pkey") ? "This id is already taken" : undefined);
-      if (message) throw new ConflictException(message);
+      const message = messages[constraint];
+      if (cause.errno === "23505") {
+        if (message) throw new ConflictException(message);
+        if (constraint.endsWith("_pkey")) {
+          throw new ConflictException("This id is already taken");
+        }
+      }
+      if (cause.errno === "23503" && message) {
+        throw new NotFoundException(message);
+      }
     }
     throw error;
   };

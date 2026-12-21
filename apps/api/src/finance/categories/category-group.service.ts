@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
-import { conflicts, found } from "../../database/errors.ts";
+import { constraintErrors, found } from "../../database/errors.ts";
 import { categories, categoryGroups } from "../finance.schema.ts";
 import type {
   CategoryGroup,
@@ -18,7 +18,7 @@ const columns = {
 };
 
 const notFound = "Category group not found";
-const conflict = conflicts({
+const conflict = constraintErrors({
   category_group_user_id_name_key: "A category group with this name exists",
   category_group_income_key: "There is already an income group",
 });

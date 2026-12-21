@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "../../database/database.ts";
-import { conflicts, found } from "../../database/errors.ts";
+import { constraintErrors, found } from "../../database/errors.ts";
 import { payees } from "../finance.schema.ts";
 import type {
   CreatePayeeInput,
@@ -13,7 +13,7 @@ import type {
 const columns = { id: payees.id, name: payees.name };
 
 const notFound = "Payee not found";
-const conflict = conflicts({
+const conflict = constraintErrors({
   payee_user_id_name_key: "A payee with this name exists",
 });
 

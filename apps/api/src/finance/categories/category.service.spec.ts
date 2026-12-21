@@ -4,7 +4,7 @@ import { CategoryService } from "./category.service.ts";
 import { CategoryGroupService } from "./category-group.service.ts";
 
 const groups = new CategoryGroupService();
-const categories = new CategoryService(groups);
+const categories = new CategoryService();
 const [alice, bob] = useTestUsers();
 
 describe("CategoryService", () => {
