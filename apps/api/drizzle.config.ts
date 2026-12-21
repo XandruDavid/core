@@ -7,6 +7,6 @@ export default defineConfig({
   dialect: "postgresql",
   schema: "./src/**/*.schema.ts",
   out: "./drizzle",
-  // Only `pnpm db:studio` connects; generating migrations needs no database.
+  // Only `bun db:studio` connects; generating migrations needs no database.
   dbCredentials: { url: DATABASE_URL },
 });

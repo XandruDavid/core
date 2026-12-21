@@ -6,9 +6,6 @@
     "types": ["vitest/globals", "node"],
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "outDir": "./dist",
-    "rootDir": ".",
-    "sourceMap": true,
-    "removeComments": true
+    "noEmit": true
   }
 }

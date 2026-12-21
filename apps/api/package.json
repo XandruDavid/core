@@ -4,16 +4,13 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "dev": "PODMAN_COMPOSE_WARNING_LOGS=false podman compose -f ../../compose.yaml up -d --wait && tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env dist/database/migrate.js && pnpm run --parallel \"/^dev:/\"",
-    "dev:build": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "dev:start": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env --watch dist/main.js",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "node dist/database/migrate.js",
-    "db:studio": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs studio",
+    "dev": "PODMAN_COMPOSE_WARNING_LOGS=false podman compose -f ../../compose.yaml up -d --wait && bun --env-file=../../.env.example --env-file=../../.env src/database/migrate.ts && bun --env-file=../../.env.example --env-file=../../.env --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "db:generate": "bun run --bun drizzle-kit generate",
+    "db:migrate": "bun src/database/migrate.ts",
+    "db:studio": "bun run --env-file=../../.env.example --env-file=../../.env --bun drizzle-kit studio",
     "auth:generate": "node --env-file-if-exists=../../.env.example --env-file-if-exists=../../.env node_modules/auth/dist/index.mjs generate --config src/auth/auth.ts --output src/auth/auth.schema.ts --yes",
-    "test": "vitest run",
+    "test": "bun --env-file=../../.env.example --env-file=../../.env --bun vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
