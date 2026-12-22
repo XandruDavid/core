@@ -24,8 +24,8 @@ import type {
   UpdateTransactionInput,
 } from "./transaction.contract.ts";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-interface AccountRef {
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export interface AccountRef {
   id: string;
   onBudget: boolean;
 }
@@ -227,23 +227,53 @@ export class TransactionService {
         .returning({ id: transactions.id })
         .catch(errors);
       const { id } = found(first, notFound);
-      const [second] = await tx
-        .insert(transactions)
-        .values({
-          userId,
-          accountId: other.id,
+      await addCounterparts(tx, userId, [
+        {
+          id,
           date: input.date,
-          amount: -input.amount,
+          amount: input.amount,
           notes: input.notes ?? null,
-          transferId: id,
-        })
-        .returning({ id: transactions.id });
-      await tx
-        .update(transactions)
-        .set({ transferId: found(second, notFound).id })
-        .where(eq(transactions.id, id));
+          otherAccountId: other.id,
+        },
+      ]);
       return id;
     });
+  }
+
+  // Turns a regular transaction into a transfer to another account, as if it had been created
+  // as one: it loses its payee, and its category unless the transfer leaves the budget. Changes
+  // to its date, amount, category or notes then go through update.
+  async makeTransfer(
+    userId: string,
+    id: string,
+    otherAccountId: string,
+  ): Promise<Transaction> {
+    const current = await this.get(userId, id);
+    if (current.transferId) {
+      throw new BadRequestException("The transaction is already a transfer");
+    }
+    if (current.splits.length > 0) {
+      throw new BadRequestException("A split can't become a transfer");
+    }
+    const account = await this.account(userId, current.accountId);
+    const other = await this.account(userId, otherAccountId);
+    if (other.id === account.id) {
+      throw new BadRequestException("A transfer needs two different accounts");
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(transactions)
+        .set({
+          payeeId: null,
+          ...(!categoryAllowed(account, other) && { categoryId: null }),
+        })
+        .where(eq(transactions.id, id));
+      await addCounterparts(tx, userId, [
+        { ...current, otherAccountId: other.id },
+      ]);
+    });
+    return this.get(userId, id);
   }
 
   private async updateTransfer(
@@ -404,11 +434,16 @@ export class TransactionService {
   }
 }
 
+// Whether a transaction in this account, or a transfer from it to that one, can have a category.
+export function categoryAllowed(account: AccountRef, to?: AccountRef): boolean {
+  return account.onBudget && !to?.onBudget;
+}
+
 function checkCategory(
   account: AccountRef,
   categoryId: string | null | undefined,
 ): void {
-  if (categoryId && !account.onBudget) {
+  if (categoryId && !categoryAllowed(account)) {
     throw new BadRequestException(
       "Transactions in off-budget accounts have no category",
     );
@@ -420,7 +455,7 @@ function checkTransferCategory(
   to: AccountRef,
   categoryId: string | null | undefined,
 ): void {
-  if (categoryId && !(from.onBudget && !to.onBudget)) {
+  if (categoryId && !categoryAllowed(from, to)) {
     throw new BadRequestException(
       "Only a transfer that leaves the budget, from an on-budget to an off-budget account, has a category",
     );
@@ -471,6 +506,42 @@ async function insertSplits(
       })),
     )
     .catch(errors);
+}
+
+// Gives each transaction its other side in another account, with the opposite amount, and links
+// the two.
+export async function addCounterparts(
+  tx: Tx,
+  userId: string,
+  sides: readonly {
+    id: string;
+    date: string;
+    amount: number;
+    notes: string | null;
+    otherAccountId: string;
+  }[],
+): Promise<void> {
+  if (sides.length === 0) return;
+  const counterparts = await tx
+    .insert(transactions)
+    .values(
+      sides.map((side) => ({
+        userId,
+        accountId: side.otherAccountId,
+        date: side.date,
+        amount: -side.amount,
+        notes: side.notes,
+        transferId: side.id,
+      })),
+    )
+    .returning({ id: transactions.id, transferId: transactions.transferId });
+  for (const { id, transferId } of counterparts) {
+    if (!transferId) continue;
+    await tx
+      .update(transactions)
+      .set({ transferId: id })
+      .where(eq(transactions.id, transferId));
+  }
 }
 
 // Whether an update sets anything; Drizzle refuses an update with no values.

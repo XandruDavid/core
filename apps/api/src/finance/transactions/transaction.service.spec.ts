@@ -215,6 +215,42 @@ describe("TransactionService", () => {
         transactions.create(alice, { ...base, transferAccountId: checking.id }),
       ).rejects.toThrow(BadRequestException);
     });
+    it("turns a payment into a transfer, keeping its category only if it leaves the budget", async () => {
+      const { checking, savings, investment, groceries, shop } = await setup();
+      const payment = (amount: number) =>
+        transactions.create(alice, {
+          accountId: checking.id,
+          date: "2026-12-01",
+          amount,
+          payeeId: shop.id,
+          categoryId: groceries.id,
+          notes: "Monthly",
+        });
+
+      const saved = await payment(-10000);
+      expect(
+        await transactions.makeTransfer(alice, saved.id, savings.id),
+      ).toMatchObject({
+        transferAccountId: savings.id,
+        payeeId: null,
+        categoryId: null,
+        notes: "Monthly",
+      });
+      expect(await balance(alice, savings.id)).toBe(10000);
+
+      const invested = await payment(-35000);
+      expect(
+        await transactions.makeTransfer(alice, invested.id, investment.id),
+      ).toMatchObject({ categoryId: groceries.id, payeeId: null });
+      expect(await balance(alice, investment.id)).toBe(35000);
+
+      await expect(
+        transactions.makeTransfer(alice, invested.id, savings.id),
+      ).rejects.toThrow("already a transfer");
+      await expect(
+        transactions.makeTransfer(alice, (await payment(-1)).id, checking.id),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe("splits", () => {
