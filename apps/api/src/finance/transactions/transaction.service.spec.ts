@@ -8,6 +8,7 @@ import { AccountService } from "../accounts/account.service.ts";
 import { CategoryService } from "../categories/category.service.ts";
 import { CategoryGroupService } from "../categories/category-group.service.ts";
 import { TransactionService } from "./transaction.service.ts";
+import type { FindTransactionsQuery } from "./transaction-search.contract.ts";
 
 const accounts = new AccountService();
 const groups = new CategoryGroupService();
@@ -134,6 +135,64 @@ describe("TransactionService", () => {
 
     await transactions.remove(alice, [a, b]);
     expect(await inAccount(checking.id)).toHaveLength(1);
+  });
+
+  it("finds by text, dates, amount, category and review state, a page at a time", async () => {
+    const { checking, groceries, household } = await setup();
+    const accountId = checking.id;
+    const [rewe = "", split = "", cash = ""] = await transactions.createMany(
+      alice,
+      [
+        {
+          accountId,
+          date: "2026-12-01",
+          amount: -4250,
+          payee: "Rewe",
+          categoryId: groceries.id,
+        },
+        {
+          accountId,
+          date: "2026-12-02",
+          amount: -3000,
+          notes: "100% wool",
+          splits: [
+            { amount: -2000, categoryId: household.id },
+            { amount: -1000 },
+          ],
+        },
+        { accountId, date: "2026-12-03", amount: 5000, reviewed: false },
+      ],
+    );
+    const find = async (query: FindTransactionsQuery) =>
+      (
+        await transactions.find(alice, { accountId, ...query })
+      ).transactions.map(({ id }) => id);
+
+    expect(await find({})).toEqual([cash, split, rewe]);
+    expect(await find({ search: "rEW" })).toEqual([rewe]);
+    // Wildcards are plain text.
+    expect(await find({ search: "0% w" })).toEqual([split]);
+    expect(await find({ search: "%" })).toEqual([split]);
+    expect(await find({ from: "2026-12-02", to: "2026-12-02" })).toEqual([
+      split,
+    ]);
+    expect(await find({ amountMin: -3000, amountMax: 0 })).toEqual([split]);
+    expect(await find({ categoryId: groceries.id })).toEqual([rewe]);
+    // A split is found by its parts' categories, or by a part without one.
+    expect(await find({ categoryId: household.id })).toEqual([split]);
+    expect(await find({ categoryId: null })).toEqual([cash, split]);
+    expect(await find({ reviewed: false })).toEqual([cash]);
+
+    const page = await transactions.find(alice, {
+      accountId,
+      limit: 1,
+      offset: 1,
+    });
+    expect(page.total).toBe(3);
+    expect(page.transactions).toMatchObject([
+      { id: split, splits: [{ amount: -2000 }, { amount: -1000 }] },
+    ]);
+    expect((await transactions.find(bob, { search: "rewe" })).total).toBe(0);
   });
 
   describe("splits", () => {

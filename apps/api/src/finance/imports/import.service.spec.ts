@@ -1,6 +1,9 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { eq, sql } from "drizzle-orm";
 import { useTestUsers } from "../../../test/test-users.ts";
 import { AccountService } from "../accounts/account.service.ts";
+import { db } from "../../database/database.ts";
+import { transactions as rows } from "../finance.schema.ts";
 import { TransactionService } from "../transactions/transaction.service.ts";
 import { parseCsv } from "./csv.ts";
 import { cents } from "./import-format.ts";
@@ -79,6 +82,17 @@ describe("ImportService", () => {
     });
   });
 
+  it("stores the row as a JSON object that Postgres can query", async () => {
+    const accountId = await account();
+    await imports.import(alice, { accountId, file: csv(rent) });
+
+    const [stored] = await db
+      .select({ name: sql`${rows.importedRow}->>'Partner Name'` })
+      .from(rows)
+      .where(eq(rows.accountId, accountId));
+    expect(stored).toEqual({ name: "Jane Doe" });
+  });
+
   it("skips rows imported before, so overlapping exports add nothing twice", async () => {
     const accountId = await account();
     await imports.import(alice, { accountId, file: csv(rent, coffee) });
@@ -90,6 +104,34 @@ describe("ImportService", () => {
       }),
     ).toEqual({ added: 2, skipped: 2 });
     expect(await listed(accountId)).toHaveLength(4);
+  });
+
+  it("shows and searches what the bank wrote, even after a rename", async () => {
+    const accountId = await account();
+    await imports.import(alice, { accountId, file: csv(rent, abroad) });
+    const find = (search: string) =>
+      transactions.find(alice, { accountId, search });
+
+    const { transactions: found } = await find("jane doe");
+    expect(found).toMatchObject([
+      {
+        bank: {
+          name: "Jane Doe",
+          iban: "DE00123456780000000000",
+          reference: 'Rent "November"',
+          type: "Debit Transfer",
+        },
+      },
+    ]);
+    expect(found[0]).not.toHaveProperty("importedRow");
+    await transactions.update(alice, found[0]?.id ?? "", {
+      payee: "Landlord",
+      notes: null,
+    });
+    expect((await find("jane doe")).total).toBe(1);
+    expect((await find("VND")).total).toBe(1);
+    // Every row has these headers, so they don't count as text in it.
+    expect((await find("Partner")).total).toBe(0);
   });
 
   it("recognises a payment after the bank changes how it writes the row", async () => {

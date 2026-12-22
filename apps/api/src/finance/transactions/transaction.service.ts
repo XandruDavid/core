@@ -16,6 +16,12 @@ import {
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
 import { transactions } from "../finance.schema.ts";
+import { readImportedRow } from "../imports/formats.ts";
+import { matching } from "./transaction-filter.ts";
+import type {
+  FindTransactionsQuery,
+  FoundTransaction,
+} from "./transaction-search.contract.ts";
 import type {
   CreateTransactionInput,
   SplitInput,
@@ -47,6 +53,23 @@ export class TransactionService {
   // All of them, newest first.
   list(userId: string): Promise<Transaction[]> {
     return this.read(userId);
+  }
+
+  // The matching ones as an agent reads them, newest first, a page at a time.
+  async find(
+    userId: string,
+    query: FindTransactionsQuery,
+  ): Promise<{ total: number; transactions: FoundTransaction[] }> {
+    const where = matching(query);
+    const [total, rows] = await Promise.all([
+      db.$count(transactions, whole(userId, where)),
+      this.read(userId, where, query),
+    ]);
+    return { total, transactions: rows.map(toFound) };
+  }
+
+  async findAll(userId: string): Promise<FoundTransaction[]> {
+    return (await this.read(userId)).map(toFound);
   }
 
   async get(userId: string, id: string): Promise<Transaction> {
@@ -159,8 +182,12 @@ export class TransactionService {
   }
 
   // The matching transactions, newest first, with their parts nested in them.
-  private async read(userId: string, where?: SQL): Promise<Transaction[]> {
-    const rows = await db
+  private async read(
+    userId: string,
+    where?: SQL,
+    page: { limit?: number | undefined; offset?: number | undefined } = {},
+  ): Promise<Transaction[]> {
+    let query = db
       .select({
         ...splitColumns,
         accountId: transactions.accountId,
@@ -169,19 +196,17 @@ export class TransactionService {
         importedRow: transactions.importedRow,
       })
       .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          isNull(transactions.parentId),
-          where,
-        ),
-      )
-      .orderBy(desc(transactions.date), desc(transactions.id));
+      .where(whole(userId, where))
+      .orderBy(desc(transactions.date), desc(transactions.id))
+      .$dynamic();
+    if (page.limit !== undefined) query = query.limit(page.limit);
+    if (page.offset !== undefined) query = query.offset(page.offset);
+    const rows = await query;
     const parts = await db
       .select({ ...splitColumns, parentId: transactions.parentId })
       .from(transactions)
       .where(
-        where
+        where || page.limit !== undefined
           ? partsOf(
               userId,
               rows.map(({ id }) => id),
@@ -205,6 +230,16 @@ export class TransactionService {
       })),
     }));
   }
+}
+
+// Whole transactions, not the parts of split ones.
+const whole = (userId: string, where?: SQL) =>
+  and(eq(transactions.userId, userId), isNull(transactions.parentId), where);
+
+function toFound({ importedRow, ...rest }: Transaction): FoundTransaction {
+  if (!importedRow) return { ...rest, bank: null };
+  const { name, iban, reference, type } = readImportedRow(importedRow);
+  return { ...rest, bank: { name, iban, reference, type } };
 }
 
 const owned = (userId: string, ids: readonly string[]) =>

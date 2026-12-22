@@ -21,6 +21,11 @@ export const account = z.object({
 });
 export type Account = z.infer<typeof account>;
 
+export const accountWithBalance = account.extend({
+  balance: z.int().describe("In cents: the sum of the account's transactions"),
+});
+export type AccountWithBalance = z.infer<typeof accountWithBalance>;
+
 export const createAccountInput = z.object({
   // Clients may pick the id, so they can show a new account before the server answers.
   id: z.uuid().optional(),

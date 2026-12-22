@@ -1,0 +1,154 @@
+import { Test } from "@nestjs/testing";
+import { z } from "zod";
+import { useTestUsers } from "../../test/test-users.ts";
+import { McpModule } from "./mcp.module.ts";
+import { McpService } from "./mcp.service.ts";
+
+const [alice] = useTestUsers();
+
+const reply = z.object({
+  result: z.object({
+    isError: z.boolean().optional(),
+    content: z.array(z.object({ text: z.string() })).optional(),
+    structuredContent: z.unknown().optional(),
+    tools: z.array(z.object({ name: z.string() })).optional(),
+  }),
+});
+
+async function connect() {
+  const module = await Test.createTestingModule({
+    imports: [McpModule],
+  }).compile();
+  const mcp = module.get(McpService);
+
+  const send = async (method: string, params: object) => {
+    const response = await mcp.handler.fetch(
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      }),
+      {
+        authInfo: {
+          token: "",
+          clientId: "test",
+          scopes: ["finance:read", "finance:write"],
+          extra: { userId: alice },
+        },
+      },
+    );
+    const body = await response.text();
+    return reply.parse(JSON.parse(body.replace(/^[^{]*data: /s, ""))).result;
+  };
+  return {
+    tools: async () =>
+      ((await send("tools/list", {})).tools ?? []).map(({ name }) => name),
+    // Calls a tool and reads its result as `shape`.
+    call: async <T>(name: string, input: object, shape: z.ZodType<T>) => {
+      const result = await send("tools/call", { name, arguments: input });
+      if (result.isError) throw new Error(result.content?.[0]?.text);
+      return shape.parse(result.structuredContent);
+    },
+  };
+}
+
+const withId = z.object({ id: z.string() });
+const review = z.object({
+  unreviewed: z.number(),
+  groups: z.array(
+    z.object({
+      name: z.string(),
+      handledBefore: z.array(
+        z.object({ payee: z.string(), amountMin: z.number() }),
+      ),
+      transactions: z.array(withId),
+    }),
+  ),
+});
+
+describe("McpService", () => {
+  it("offers a tool per thing an agent does", async () => {
+    const { tools } = await connect();
+    expect((await tools()).sort()).toEqual([
+      "add_categories",
+      "add_transactions",
+      "create_account",
+      "delete_account",
+      "delete_category",
+      "delete_category_group",
+      "delete_transactions",
+      "find_transactions",
+      "get_transactions_to_review",
+      "hello",
+      "import_transactions",
+      "list_accounts",
+      "list_categories",
+      "split_transaction",
+      "update_account",
+      "update_category",
+      "update_category_group",
+      "update_transactions",
+    ]);
+  });
+
+  it("takes a new user from a bank export to reviewed transactions", async () => {
+    const { call } = await connect();
+    const header = `Booking Date,Value Date,Partner Name,Partner Iban,Type,Payment Reference,Account Name,Amount (EUR),Original Amount,Original Currency,Exchange Rate`;
+    const row = (date: string, amount: string) =>
+      `${date},${date},APPLE.COM/BILL,,Presentment,,Main Account,${amount},,,`;
+    const file = (...rows: string[]) => [header, ...rows].join("\n");
+
+    const { id: accountId } = await call(
+      "create_account",
+      { name: "N26", type: "checking" },
+      withId,
+    );
+    const { groups } = await call(
+      "add_categories",
+      { groups: [{ name: "Digital", categories: ["Subscriptions"] }] },
+      z.object({ groups: z.array(z.object({ categories: z.array(withId) })) }),
+    );
+    const categoryId = groups[0]?.categories[0]?.id;
+    const months = [row("2026-10-01", "-10.99"), row("2026-11-01", "-10.99")];
+    const importFile = (rows: string[]) =>
+      call(
+        "import_transactions",
+        { accountId, file: file(...rows) },
+        z.object({ added: z.number() }),
+      );
+    expect(await importFile(months)).toEqual({ added: 2 });
+
+    const first = await call("get_transactions_to_review", {}, review);
+    expect(first).toMatchObject({
+      unreviewed: 2,
+      groups: [{ name: "APPLE.COM/BILL", handledBefore: [] }],
+    });
+    const ids = first.groups.flatMap((group) =>
+      group.transactions.map(({ id }) => id),
+    );
+    await call(
+      "update_transactions",
+      { changes: [{ ids, payee: "Apple", categoryId, reviewed: true }] },
+      z.object({ updated: z.literal(2) }),
+    );
+
+    // Next month's export overlaps, and brings a phone from the same shop.
+    expect(
+      await importFile([...months, row("2026-12-01", "-1199.00")]),
+    ).toEqual({ added: 1 });
+    expect(await call("get_transactions_to_review", {}, review)).toMatchObject({
+      unreviewed: 1,
+      groups: [{ handledBefore: [{ payee: "Apple", amountMin: -1099 }] }],
+    });
+    expect(
+      await call(
+        "list_accounts",
+        {},
+        z.object({ accounts: z.array(z.object({ balance: z.number() })) }),
+      ),
+    ).toEqual({ accounts: [{ balance: -122098 }] });
+  });
+});

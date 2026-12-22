@@ -41,6 +41,46 @@ describe("CategoryService", () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  it("adds categories to new and existing groups, all or none", async () => {
+    const before = await categories.tree(alice);
+    await categories.addTree(alice, {
+      groups: [
+        { name: "Pets", categories: ["Food for pets", "Vet"] },
+        { name: "Own accounts", kind: "transfer", categories: ["Savings"] },
+      ],
+    });
+    const { groups: added } = await categories.addTree(alice, {
+      groups: [{ name: "Pets", categories: ["Toys"] }],
+    });
+    expect(added).toHaveLength(before.groups.length + 2);
+    expect(added).toContainEqual({
+      id: expect.any(String),
+      name: "Pets",
+      kind: "spending",
+      categories: ["Food for pets", "Toys", "Vet"].map((name) => ({
+        id: expect.any(String),
+        name,
+      })),
+    });
+    expect(added.find(({ name }) => name === "Own accounts")?.kind).toBe(
+      "transfer",
+    );
+
+    // Neither a taken category name nor another kind for a group leaves anything behind.
+    for (const group of [
+      { name: "Pets", categories: ["Vet"] },
+      { name: "Pets", kind: "income" as const, categories: ["Shows"] },
+    ]) {
+      await expect(
+        categories.addTree(alice, {
+          groups: [{ name: "Garden", categories: ["Plants"] }, group],
+        }),
+      ).rejects.toThrow(ConflictException);
+    }
+    expect(await categories.tree(alice)).toEqual({ groups: added });
+    expect(await categories.tree(bob)).toEqual({ groups: [] });
+  });
+
   it("hides one user's categories and groups from another", async () => {
     const group = await groups.create(alice, { name: "Hobbies" });
     const own = await categories.create(alice, {

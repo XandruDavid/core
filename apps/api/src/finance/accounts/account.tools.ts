@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
 import {
   account,
+  accountWithBalance,
   createAccountInput,
   updateAccountInput,
 } from "./account.contract.ts";
@@ -19,12 +20,14 @@ export class AccountTools implements McpTools {
     server.registerTool(
       "list_accounts",
       {
-        description: "Lists the user's financial accounts.",
-        outputSchema: z.object({ accounts: z.array(account) }),
+        description:
+          "Lists the user's financial accounts with their balances. If a balance differs from the bank's, transactions are missing.",
+        outputSchema: z.object({ accounts: z.array(accountWithBalance) }),
         annotations: { readOnlyHint: true },
         scopeChallenge: requireScopes("finance:read"),
       },
-      async () => toolResult({ accounts: await this.accounts.list(userId) }),
+      async () =>
+        toolResult({ accounts: await this.accounts.listWithBalances(userId) }),
     );
 
     server.registerTool(
@@ -56,7 +59,8 @@ export class AccountTools implements McpTools {
     server.registerTool(
       "delete_account",
       {
-        description: "Deletes an account.",
+        description:
+          "Deletes an account without transactions. Close one that has them instead.",
         inputSchema: accountId,
         outputSchema: accountId,
         annotations: { destructiveHint: true },

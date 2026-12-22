@@ -1,10 +1,11 @@
 import { ConflictException, Injectable } from "@nestjs/common";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, sum } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
 import { accounts, transactions } from "../finance.schema.ts";
 import type {
   Account,
+  AccountWithBalance,
   CreateAccountInput,
   UpdateAccountInput,
 } from "./account.contract.ts";
@@ -20,6 +21,25 @@ const conflict = constraintErrors({});
 export class AccountService {
   list(userId: string): Promise<Account[]> {
     return this.select(eq(accounts.userId, userId)).orderBy(asc(accounts.name));
+  }
+
+  async listWithBalances(userId: string): Promise<AccountWithBalance[]> {
+    const [rows, sums] = await Promise.all([
+      this.list(userId),
+      db
+        .select({
+          accountId: transactions.accountId,
+          balance: sum(transactions.amount).mapWith(Number),
+        })
+        .from(transactions)
+        // A split's parts repeat its amount.
+        .where(
+          and(eq(transactions.userId, userId), isNull(transactions.parentId)),
+        )
+        .groupBy(transactions.accountId),
+    ]);
+    const balances = new Map(sums.map((row) => [row.accountId, row.balance]));
+    return rows.map((row) => ({ ...row, balance: balances.get(row.id) ?? 0 }));
   }
 
   async get(userId: string, id: string): Promise<Account> {

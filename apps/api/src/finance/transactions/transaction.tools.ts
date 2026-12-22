@@ -3,13 +3,18 @@ import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
 import {
+  findTransactionsQuery,
+  findTransactionsResult,
+} from "./transaction-search.contract.ts";
+import {
   createTransactionInput,
+  splitInput,
   transaction,
   updateTransactionInput,
 } from "./transaction.contract.ts";
 import { TransactionService } from "./transaction.service.ts";
 
-const transactionId = z.object({ id: z.uuid() });
+const ids = z.array(z.uuid()).min(1);
 
 @Injectable()
 export class TransactionTools implements McpTools {
@@ -17,57 +22,88 @@ export class TransactionTools implements McpTools {
 
   register(server: McpServer, userId: string): void {
     server.registerTool(
-      "list_transactions",
+      "find_transactions",
       {
         description:
-          "Lists the user's transactions, newest first. Amounts are in cents, negative for money going out.",
-        outputSchema: z.object({ transactions: z.array(transaction) }),
+          "Finds the user's transactions, newest first: by text, account, dates, amount, category or whether they're reviewed. Amounts are in cents, negative for money going out.",
+        inputSchema: findTransactionsQuery,
+        outputSchema: findTransactionsResult,
         annotations: { readOnlyHint: true },
         scopeChallenge: requireScopes("finance:read"),
       },
-      async () =>
-        toolResult({ transactions: await this.transactions.list(userId) }),
+      async (query) => toolResult(await this.transactions.find(userId, query)),
     );
 
     server.registerTool(
-      "create_transaction",
+      "update_transactions",
       {
         description:
-          "Records a transaction in an account: a payment or income, or a payment split across categories. A transfer is one transaction in each account, both with a transfer category. Amounts are in cents, negative for money going out.",
-        inputSchema: createTransactionInput,
-        outputSchema: transaction,
+          "Changes one or many transactions at once, all or none: each change sets the given fields on every transaction it lists. Set reviewed to true only for details the user has confirmed. To rename a payee, find its transactions and set the new name on all of them.",
+        inputSchema: z.object({
+          changes: z
+            .array(
+              updateTransactionInput.omit({ splits: true }).extend({ ids }),
+            )
+            .min(1),
+        }),
+        outputSchema: z.object({ updated: z.int() }),
+        annotations: { idempotentHint: true },
         scopeChallenge: requireScopes("finance:write"),
       },
-      async (input) =>
-        toolResult(await this.transactions.create(userId, input)),
+      async ({ changes }) => {
+        await this.transactions.updateMany(userId, changes);
+        return toolResult({
+          updated: new Set(changes.flatMap((change) => change.ids)).size,
+        });
+      },
     );
 
     server.registerTool(
-      "update_transaction",
+      "split_transaction",
       {
         description:
-          "Changes a transaction's date, amount, payee, category, notes or split parts.",
-        inputSchema: updateTransactionInput.extend(transactionId.shape),
+          "Splits a transaction into parts with their own categories, such as groceries and clothes on one receipt. The parts' amounts must add up to the transaction's. Replaces any earlier parts; no parts makes it whole again.",
+        inputSchema: z.object({ id: z.uuid(), parts: z.array(splitInput) }),
         outputSchema: transaction,
         annotations: { idempotentHint: true },
         scopeChallenge: requireScopes("finance:write"),
       },
-      async ({ id, ...input }) =>
-        toolResult(await this.transactions.update(userId, id, input)),
+      async ({ id, parts }) =>
+        toolResult(
+          await this.transactions.update(userId, id, { splits: parts }),
+        ),
     );
 
     server.registerTool(
-      "delete_transaction",
+      "add_transactions",
       {
-        description: "Deletes a transaction, with its parts if it's split.",
-        inputSchema: transactionId,
-        outputSchema: transactionId,
+        description:
+          "Records transactions by hand, all or none, such as cash spending or an account's starting balance. Bank exports go through import_transactions instead. A transfer between two of the user's accounts is two transactions, one in each account with opposite amounts, both in the same transfer category; leave out the side a bank export will bring. Amounts are in cents, negative for money going out.",
+        inputSchema: z.object({
+          transactions: z.array(createTransactionInput).min(1),
+        }),
+        outputSchema: z.object({ ids }),
+        scopeChallenge: requireScopes("finance:write"),
+      },
+      async ({ transactions }) =>
+        toolResult({
+          ids: await this.transactions.createMany(userId, transactions),
+        }),
+    );
+
+    server.registerTool(
+      "delete_transactions",
+      {
+        description:
+          "Deletes transactions, all or none. Importing a bank export again brings back the ones that came from it.",
+        inputSchema: z.object({ ids }),
+        outputSchema: z.object({ ids }),
         annotations: { destructiveHint: true },
         scopeChallenge: requireScopes("finance:write"),
       },
-      async ({ id }) => {
-        await this.transactions.remove(userId, [id]);
-        return toolResult({ id });
+      async (input) => {
+        await this.transactions.remove(userId, input.ids);
+        return toolResult({ ids: input.ids });
       },
     );
   }
