@@ -1,15 +1,26 @@
-import { type ChartPoint, defineChart, lineY } from "@tanstack/charts";
+import {
+  type ChartInteractionController,
+  type ChartPoint,
+  defineChart,
+  lineY,
+} from "@tanstack/charts";
 import { focusGuideX } from "@tanstack/charts/focus/guide";
 import { motion } from "@tanstack/charts/motion";
 import { Chart } from "@tanstack/charts/react/core";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
+import { controlledSignal } from "@tanstack/charts/interaction/signal";
+import {
+  type ZoomXChange,
+  type ZoomXWindow,
+  zoomX,
+} from "@tanstack/charts/interaction/zoom";
 import { d3Curve } from "@tanstack/charts/d3/shape";
 import { curveStepAfter } from "d3-shape";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BalanceCards } from "./balance-cards.tsx";
 import { type BalancePoint, balancePoints } from "./balance-detail.ts";
-import { type TimeWindow, useBalanceLedgers } from "./balance-history.ts";
+import { day, type TimeWindow, useBalanceLedgers } from "./balance-history.ts";
 
 const money = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -41,6 +52,93 @@ function rangeWindow(range: Range, extent: TimeWindow): TimeWindow {
   return { from: Math.max(from, extent.from), to: extent.to };
 }
 
+const sameWindow = (a: TimeWindow, b: TimeWindow) =>
+  a.from === b.from && a.to === b.to;
+
+// The window's detail and the x domain are kept apart. Moving to a new window runs in two
+// commits: the first adds the new window's detail while the old one is still shown, off-screen or
+// squeezed into a sliver when zooming in, so it doesn't show. The next frame moves the axes, and
+// since the points stay the same the lines morph. The previous window's detail stays until the
+// next move, when it is too small to see. A drag or wheel zoom previews by moving only the
+// domain, without animating, and on release refines the detail where it stopped.
+interface View {
+  previous: TimeWindow;
+  target: TimeWindow;
+  shown: TimeWindow;
+  // The axes still have to move to `target`.
+  pending: boolean;
+  // A zoom gesture is under way.
+  live: boolean;
+}
+type ViewAction =
+  | { type: "move" | "preview" | "commit" | "cancel"; window: TimeWindow }
+  | { type: "show" };
+
+function viewReducer(view: View, action: ViewAction): View {
+  if (action.type === "show") {
+    return { ...view, shown: view.target, pending: false };
+  }
+  const { window } = action;
+  if (action.type === "preview") return { ...view, shown: window, live: true };
+  // A gesture released where it was previewed: the axes are there already.
+  if (action.type === "commit" && view.live && sameWindow(window, view.shown)) {
+    return { ...view, previous: view.target, target: window, live: false };
+  }
+  // A button, date, keyboard zoom or cancelled gesture: animate there.
+  if (sameWindow(window, view.target) && sameWindow(window, view.shown)) {
+    return { ...view, live: false };
+  }
+  return {
+    previous: view.shown,
+    target: window,
+    shown: view.shown,
+    pending: true,
+    live: false,
+  };
+}
+
+// The shortest window the zoom and date inputs allow.
+const shortest = 7 * day;
+
+// A date input's value for a time, and back.
+const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+const parseDay = (value: string) =>
+  value ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
+
+// A date input for a day inside the history. While you type it shows what you typed, so a
+// half-typed year like "0002" isn't replaced, and it reports only complete days in the history.
+function DateField({
+  label,
+  value,
+  extent,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  extent: TimeWindow;
+  onChange: (time: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const last = extent.to - day;
+  return (
+    <label>
+      {label}{" "}
+      <input
+        type="date"
+        value={draft ?? isoDay(value)}
+        min={isoDay(extent.from)}
+        max={isoDay(last)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          const time = parseDay(event.target.value);
+          if (time >= extent.from && time <= last) onChange(time);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </label>
+  );
+}
+
 // A balance holds until the next transaction, so lines step rather than slope.
 const curve = d3Curve(curveStepAfter);
 
@@ -61,7 +159,8 @@ const renderer = motion({
   transition: { type: "spring", stiffness: 170, damping: 26 },
 });
 
-// Balances over time: one line per account plus net worth, with a range switch and toggles.
+// Balances over time: one line per account plus net worth, with range buttons, from/to dates,
+// drag and wheel zoom, and toggles.
 export function BalanceChart() {
   const { ledgers, days, extent } = useBalanceLedgers();
   const series = useMemo(
@@ -80,39 +179,46 @@ export function BalanceChart() {
   );
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const wrapper = useRef<HTMLDivElement>(null);
+  const interaction =
+    useRef<ChartInteractionController<BalancePoint, Date, number>>(null);
   const [focus, setFocus] = useState<{
     points: readonly ChartPoint<BalancePoint>[];
     width: number;
   }>({ points: [], width: 0 });
 
-  // A range change runs in two commits. The first adds the new range's detail while the old
-  // range is still shown: off-screen, or squeezed into a sliver when zooming in, so it doesn't
-  // show. The next frame moves the axes, and since the points stay the same the lines morph.
-  // The previous range's detail stays until the next change, when it is too small to see.
-  const [range, setRange] = useState<Range>("1y");
-  const [previous, setPrevious] = useState<Range>("1y");
-  const [shown, setShown] = useState<Range>("1y");
+  const [view, dispatch] = useReducer(
+    viewReducer,
+    rangeWindow("1y", extent),
+    (initial) => ({
+      previous: initial,
+      target: initial,
+      shown: initial,
+      pending: false,
+      live: false,
+    }),
+  );
   useEffect(() => {
-    if (shown === range) return;
-    const frame = requestAnimationFrame(() => setShown(range));
+    if (!view.pending) return;
+    const frame = requestAnimationFrame(() => dispatch({ type: "show" }));
     return () => cancelAnimationFrame(frame);
-  }, [range, shown]);
-  const select = (next: Range) => {
-    setPrevious(shown);
-    setRange(next);
+  }, [view.pending]);
+
+  // Buttons and date inputs move to a window inside the history, at least as long as the
+  // zoom allows.
+  const moveTo = (next: TimeWindow) => {
+    const to = Math.min(extent.to, Math.max(next.to, next.from + shortest));
+    const from = Math.max(extent.from, Math.min(next.from, to - shortest));
+    dispatch({ type: "move", window: { from, to } });
   };
 
   const points = useMemo(
     () =>
-      balancePoints({ ledgers, days }, extent, [
-        rangeWindow(previous, extent),
-        rangeWindow(range, extent),
-      ]),
-    [ledgers, days, extent, previous, range],
+      balancePoints({ ledgers, days }, extent, [view.previous, view.target]),
+    [ledgers, days, extent, view.previous, view.target],
   );
 
   const definition = useMemo(() => {
-    const { from, to } = rangeWindow(shown, extent);
+    const { from, to } = view.shown;
     const lines = points.filter((point) => !hidden.has(point.series));
 
     // The y domain covers what's visible: each line's points in the window, and the balance it
@@ -168,13 +274,34 @@ export function BalanceChart() {
           axis: { ticks: { format: format } },
         },
       },
+      controls: [
+        zoomX({
+          window: controlledSignal<ZoomXWindow<Date>, ZoomXChange<Date>>(
+            { start: new Date(from), end: new Date(to) },
+            ({ start, end }, { reason }) =>
+              dispatch({
+                type: reason.type,
+                window: { from: start.getTime(), to: end.getTime() },
+              }),
+          ),
+          extent: [new Date(extent.from), new Date(extent.to)],
+          scaleExtent: [1, Math.max(1, (extent.to - extent.from) / shortest)],
+          // Ctrl or ⌘ with the wheel, or a trackpad pinch, zooms; plain scrolling scrolls the page.
+          wheelActivation: "modifier",
+          ariaLabel: "Zoom and pan the balance history",
+          format: (date) => isoDay(date.getTime()),
+        }),
+      ],
+      ...(view.live && { motion: false }),
       color: { domain: series, range: palette },
       clip: true,
       focus: "group-x",
+      // The zoom surface takes the plot's pointer events, so hover is forwarded below.
+      pointer: false,
       focusRing: false,
       maxFocusDistance: Number.POSITIVE_INFINITY,
     });
-  }, [points, series, colors, extent, shown, hidden]);
+  }, [points, series, colors, extent, view.shown, view.live, hidden]);
 
   const toggle = (name: string) =>
     setHidden((current) => {
@@ -190,12 +317,26 @@ export function BalanceChart() {
           <button
             key={key}
             type="button"
-            disabled={key === range}
-            onClick={() => select(key)}
+            disabled={sameWindow(rangeWindow(key, extent), view.target)}
+            onClick={() => moveTo(rangeWindow(key, extent))}
           >
             {key}
           </button>
-        ))}
+        ))}{" "}
+        <DateField
+          label="From"
+          value={view.target.from}
+          extent={extent}
+          onChange={(from) => moveTo({ from, to: view.target.to })}
+        />{" "}
+        <DateField
+          label="to"
+          value={view.target.to - day}
+          extent={extent}
+          onChange={(last) =>
+            moveTo({ from: view.target.from, to: last + day })
+          }
+        />
       </div>
       <div>
         {series.map((name) => (
@@ -210,12 +351,31 @@ export function BalanceChart() {
           </label>
         ))}
       </div>
-      <div ref={wrapper} style={{ position: "relative" }}>
+      <div
+        ref={wrapper}
+        style={{ position: "relative" }}
+        // Idle hover inspects the date under the pointer; a drag pans instead. The chart clears
+        // datum focus whenever the pointer moves over a control like the zoom surface, so this
+        // listens as the event bubbles past the chart, after that has happened.
+        onPointerMove={(event) => {
+          const controller = interaction.current;
+          if (!controller) return;
+          controller.setControlledFocus(
+            event.buttons === 0
+              ? controller.resolvePointer(event.clientX, event.clientY)
+              : null,
+          );
+        }}
+        onPointerLeave={() => interaction.current?.setControlledFocus(null)}
+      >
         <Chart
           definition={definition}
           renderer={renderer}
           height={height}
           ariaLabel="Account balances and net worth over time"
+          onRender={(context) => {
+            interaction.current = context.interaction;
+          }}
           onFocusGroupChange={(points) =>
             setFocus({ points, width: wrapper.current?.clientWidth ?? 0 })
           }
