@@ -8,7 +8,11 @@ import { WindowControls } from "./window-controls.tsx";
 // drag and wheel zoom, and toggles. This component is all the rest of the app uses of this folder;
 // it reads the accounts, transactions and categories collections itself.
 export function BalanceChart() {
-  return <HistoryChart history={useBalanceHistory()} />;
+  const history = useBalanceHistory();
+  const { from, to } = history.extent;
+  // Starts over when the history's span changes, such as after importing older transactions:
+  // the window was picked within the old span.
+  return <HistoryChart key={`${from}-${to}`} history={history} />;
 }
 
 function HistoryChart({ history }: { history: BalanceHistory }) {
