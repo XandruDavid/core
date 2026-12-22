@@ -368,6 +368,7 @@ export class TransactionService {
         notes: transactions.notes,
         transferId: transactions.transferId,
         transferAccountId: counterpart.accountId,
+        importedRow: transactions.importedRow,
       })
       .from(transactions)
       .leftJoin(counterpart, eq(counterpart.id, transactions.transferId))

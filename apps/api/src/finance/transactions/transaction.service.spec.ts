@@ -76,6 +76,7 @@ describe("TransactionService", () => {
       transferId: null,
       transferAccountId: null,
       splits: [],
+      importedRow: null,
     });
     expect(await balance(alice, checking.id)).toBe(-4250);
 

@@ -34,6 +34,12 @@ export const transaction = z.object({
   splits: z
     .array(split)
     .describe("For a split transaction: its parts, which carry the categories"),
+  importedRow: z
+    .record(z.string(), z.string())
+    .nullable()
+    .describe(
+      "For an imported transaction: the source row exactly as in the file, keyed by its headers",
+    ),
 });
 export type Transaction = z.infer<typeof transaction>;
 

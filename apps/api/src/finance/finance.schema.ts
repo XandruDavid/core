@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgSchema,
   text,
   timestamp,
@@ -120,6 +121,11 @@ export const transactions = finance.table(
     parentId: uuid("parent_id"),
     // Set on both sides of a transfer: the other side, in the other account.
     transferId: uuid("transfer_id"),
+    // Set on imported transactions: the source row exactly as in the file, keyed by its headers,
+    // never changed. Re-reading it can redo the mapping and rules.
+    importedRow: jsonb("imported_row").$type<Record<string, string>>(),
+    // Set on imported transactions: identifies the source row, so re-importing it adds nothing.
+    importId: text("import_id"),
   },
   // Every reference includes user_id, so a transaction can only point at the same user's rows.
   (table) => [
@@ -155,5 +161,10 @@ export const transactions = finance.table(
       table.date,
     ),
     index("transaction_date_idx").on(table.userId, table.date),
+    unique("transaction_account_import_id_key").on(
+      table.userId,
+      table.accountId,
+      table.importId,
+    ),
   ],
 );
