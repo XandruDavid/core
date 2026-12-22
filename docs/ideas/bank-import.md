@@ -1,6 +1,6 @@
 # Bank import (design)
 
-Status: decided 2026-12-22, not built yet. N26 CSV is the first source; other banks follow.
+Status: decided 2026-12-22; step 1 built. N26 CSV is the first source; other banks follow.
 
 ## Pipeline
 
@@ -8,7 +8,7 @@ One import service in the API, used by a REST endpoint (web file drop) and an MC
 attached in chat). Both take the target account and a `dryRun` flag; a dry run returns what would
 be added, skipped and set by rules, without writing.
 
-1. A bank-specific parser turns each row into bank-neutral imported fields.
+1. The file is read into rows keyed by its headers; a bank-specific format maps each to a transaction.
 2. Each row gets a fingerprint: a hash of the raw row plus its occurrence number, so identical
    rows in one file (real exports have them) all import. Unique per account.
 3. Rows whose fingerprint already exists in the account are skipped, so overlapping exports are
@@ -19,14 +19,17 @@ The importer doesn't care about balances: opening balances and reconciliations a
 transactions created elsewhere. No fuzzy matching against hand-entered transactions for now.
 Deleting an imported transaction is allowed; re-importing the file brings it back.
 
-## Imported fields on the transaction
+## Imported data on the transaction
 
-Read-only, never edited after import; editable fields (payee, category, notes) sit beside them.
+Two nullable columns; everything else maps onto the existing ones (date, amount, payee, notes,
+category, transfer).
 
-- source (e.g. `n26`), fingerprint
-- imported payee name (exact, as the bank sent it), IBAN, reference, bank type
-- original amount and currency (for foreign-currency card payments)
-- the raw row as JSON: the source of truth if the mapping changes later
+- `imported_row` (jsonb): the source row exactly as in the file, keyed by its headers, values
+  identical to the file's (strings, double spaces and all). JSON so non-CSV sources fit too. The
+  source of truth: re-reading it can redo the mapping and rules. Never changed.
+- `import_id`: a hash of that row plus its occurrence in the file, unique per account.
+
+The parser recognises a file's format by its headers, so no source column is needed.
 
 ## N26 mapping
 
@@ -35,7 +38,7 @@ Read-only, never edited after import; editable fields (payee, category, notes) s
   and `-10.99`).
 - Payee: set by rules; otherwise a payee named exactly after Partner Name.
 - Notes: prefilled from Payment Reference.
-- Original Amount/Currency/Exchange Rate kept as imported fields; the EUR amount is the amount.
+- Original Amount/Currency/Exchange Rate stay in `imported_row`; the EUR amount is the amount.
 - Types seen: Presentment, Presentment Refund, Direct Debit, Debit Transfer, Credit Transfer,
   Fee, MoneyBeam. No special handling per type; rules can match on it.
 
@@ -56,7 +59,7 @@ Read-only, never edited after import; editable fields (payee, category, notes) s
 
 ## Build order
 
-1. Imported columns, N26 parser, fingerprint dedupe, REST + MCP with dry run.
+1. Imported columns, N26 parser, fingerprint dedupe, REST + MCP with dry run. (Done.)
 2. Rules: entity, CRUD and MCP tools, applying on import, preview and apply to past rows.
 3. Web file drop with preview.
 
