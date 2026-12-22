@@ -5,7 +5,6 @@ import {
   date,
   foreignKey,
   index,
-  json,
   pgSchema,
   text,
   timestamp,
@@ -13,6 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "../auth/auth.schema.ts";
+import { json } from "../database/json.ts";
 import { accountTypes } from "./accounts/account.contract.ts";
 import { categoryKinds } from "./categories/category-group.contract.ts";
 
@@ -113,7 +113,7 @@ export const transactions = finance.table(
     parentId: uuid("parent_id"),
     // Set on imported transactions: the source row exactly as in the file, keyed by its headers,
     // never changed. json rather than jsonb keeps it as written, keys in the file's order.
-    importedRow: json("imported_row").$type<Record<string, string>>(),
+    importedRow: json<Record<string, string>>("imported_row"),
     // Set on imported transactions: identifies the payment, so re-importing it adds nothing.
     importId: text("import_id"),
   },
