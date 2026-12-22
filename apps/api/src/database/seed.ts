@@ -34,7 +34,7 @@ const {
 
 const accounts = new AccountService();
 const groups = new CategoryGroupService();
-const categories = new CategoryService();
+const categories = new CategoryService(groups);
 const transactions = new TransactionService();
 
 // Mulberry32: small, fast and seedable.

@@ -12,7 +12,7 @@ import type { FindTransactionsQuery } from "./transaction-search.contract.ts";
 
 const accounts = new AccountService();
 const groups = new CategoryGroupService();
-const categories = new CategoryService();
+const categories = new CategoryService(groups);
 const transactions = new TransactionService();
 const [alice, bob] = useTestUsers();
 

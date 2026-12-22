@@ -8,6 +8,7 @@ import type {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from "./category.contract.ts";
+import { CategoryGroupService } from "./category-group.service.ts";
 import type {
   AddCategoriesInput,
   CategoryTree,
@@ -29,6 +30,8 @@ const conflict = constraintErrors({
 // Every method takes the acting user's id first and only sees that user's categories.
 @Injectable()
 export class CategoryService {
+  constructor(private readonly groups: CategoryGroupService) {}
+
   list(userId: string): Promise<Category[]> {
     return db
       .select(columns)
@@ -72,15 +75,7 @@ export class CategoryService {
   // Every group with its categories, empty groups included.
   async tree(userId: string): Promise<CategoryTree> {
     const [groups, rows] = await Promise.all([
-      db
-        .select({
-          id: categoryGroups.id,
-          name: categoryGroups.name,
-          kind: categoryGroups.kind,
-        })
-        .from(categoryGroups)
-        .where(eq(categoryGroups.userId, userId))
-        .orderBy(asc(categoryGroups.kind), asc(categoryGroups.name)),
+      this.groups.list(userId),
       this.list(userId),
     ]);
     const byGroup = Map.groupBy(rows, ({ groupId }) => groupId);
