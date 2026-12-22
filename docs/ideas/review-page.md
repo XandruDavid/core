@@ -12,6 +12,8 @@ Things that land there:
 - Uncategorised transactions (no rule matched, nobody categorised them).
 - Large payments that nobody has reviewed or confirmed yet, even if a rule categorised them.
 - New payees: partner names or IBANs seen for the first time.
+- Conflicting rules: on import, matching rules set the same field to different values, so the
+  field is left empty. Expected to happen often; an agent over MCP usually resolves it.
 - More to come ("a bit of everything").
 
 ## AI help
