@@ -1,5 +1,5 @@
-import { useLiveQuery } from "@tanstack/react-db";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useDbClient, useLiveQuery } from "@tanstack/react-db";
+import { useMutation } from "@tanstack/react-query";
 import type {
   ImportResult,
   ImportTransactionsInput,
@@ -7,6 +7,7 @@ import type {
 import { type DragEvent, useState } from "react";
 import { apiFetch } from "../../api/api-fetch.ts";
 import { accounts } from "../accounts/accounts.collection.ts";
+import { transactions } from "../transactions/transactions.collection.ts";
 
 const importFile = (input: ImportTransactionsInput) =>
   apiFetch<ImportResult>("/finance/imports", {
@@ -21,7 +22,7 @@ const plural = (count: number, word: string) =>
 // Imports a bank export (an N26 CSV) into an account: dropping or picking a file previews what
 // the import would do, and confirming imports it.
 export function ImportForm() {
-  const queryClient = useQueryClient();
+  const dbClient = useDbClient();
   const { data: accountRows } = useLiveQuery((q) =>
     q.from({ account: accounts }),
   );
@@ -33,8 +34,7 @@ export function ImportForm() {
   const preview = useMutation({ mutationFn: importFile });
   const run = useMutation({
     mutationFn: importFile,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["finance", "transactions"] }),
+    onSuccess: () => dbClient.collection(transactions).utils.refetch(),
   });
 
   async function choose(chosen: File | undefined) {
@@ -53,6 +53,7 @@ export function ImportForm() {
   function cancel() {
     setFile(undefined);
     preview.reset();
+    run.reset();
   }
 
   return (
