@@ -1,7 +1,7 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { Link } from "@tanstack/react-router";
 import { AccountBalances } from "./accounts/account-balances.tsx";
-import { BalanceChart } from "./balance-chart.tsx";
+import { BalanceChart } from "./balance-chart/balance-chart.tsx";
 import { ImportForm } from "./imports/import-form.tsx";
 import { transactions } from "./transactions/transactions.collection.ts";
 

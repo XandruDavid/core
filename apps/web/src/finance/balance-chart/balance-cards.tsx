@@ -1,10 +1,10 @@
 import type { ChartPoint } from "@tanstack/charts";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import type { BalancePoint } from "./balance-detail.ts";
-import { netWorth } from "./balance-history.ts";
-import { useCategoryNames } from "./categories/category-names.ts";
-import { formatChange, formatDay, formatMoney } from "./format.ts";
+import type { BalancePoint } from "./balance-points.ts";
+import { netWorthId } from "./balance-history.ts";
+import { useCategoryNames } from "../categories/category-names.ts";
+import { formatChange, formatDay, formatMoney } from "../format.ts";
 
 const monthFormat = new Intl.DateTimeFormat(undefined, {
   month: "long",
@@ -30,12 +30,10 @@ export function BalanceCards({
   points,
   plotWidth,
   plotHeight,
-  colors,
 }: {
   points: readonly ChartPoint<BalancePoint>[];
   plotWidth: number;
   plotHeight: number;
-  colors: ReadonlyMap<string, string>;
 }) {
   const categoryNames = useCategoryNames();
   const cards = useRef<(HTMLDivElement | null)[]>([]);
@@ -101,10 +99,10 @@ export function BalanceCards({
     const { series, balance, period, transactions } = point.datum;
     const leftSide = point.x > plotWidth / 2;
     const change = transactions.reduce((sum, { amount }) => sum + amount, 0);
-    const listed = series === netWorth ? [] : transactions;
+    const listed = series.id === netWorthId ? [] : transactions;
     return (
       <div
-        key={series}
+        key={series.id}
         ref={(element) => {
           cards.current[index] = element;
         }}
@@ -117,7 +115,7 @@ export function BalanceCards({
           background: "white",
           border: "1px solid #e5e7eb",
           [leftSide ? "borderRight" : "borderLeft"]:
-            `3px solid ${colors.get(series) ?? "currentColor"}`,
+            `3px solid ${series.color}`,
           borderRadius: 6,
           boxShadow: "0 2px 8px rgb(0 0 0 / 0.08)",
           padding: "4px 8px",
@@ -126,7 +124,7 @@ export function BalanceCards({
         }}
       >
         <div>
-          {series}: <strong>{formatMoney(balance)}</strong>
+          {series.name}: <strong>{formatMoney(balance)}</strong>
           {period === "transaction" && change !== 0 && (
             <span style={{ color: "#6b7280" }}> ({formatChange(change)})</span>
           )}

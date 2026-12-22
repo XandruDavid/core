@@ -1,28 +1,23 @@
 import type { Transaction } from "api/finance/transactions/transaction.contract";
-import { day, type Ledger, type TimeWindow } from "./balance-history.ts";
+import type { BalanceHistory, Ledger, Series } from "./balance-history.ts";
+import { day, type TimeWindow } from "./time-window.ts";
 
 // Detail levels, finest first. "transaction" draws a point for every day with a transaction, so
 // it's exact and never needs more points than one per day would; a period level draws one point
 // per period. Each point sits at the start of its day or period and holds the balance at its end.
-export const levels = ["transaction", "week", "month"] as const;
-export type Level = (typeof levels)[number];
+const levels = ["transaction", "week", "month"] as const;
+type Level = (typeof levels)[number];
 
 // A line's points: each is the balance in cents from its date until the next point. `period` is
 // what the point stands for: a level, or the end of today. At the transaction level a point
 // carries its line's transactions that day.
 export interface BalancePoint {
   key: string;
-  series: string;
+  series: Series;
   date: Date;
   balance: number;
   period: Level | "today";
   transactions: readonly Transaction[];
-}
-
-// Every line's transactions, and every day any line has one.
-export interface BalanceHistory {
-  ledgers: readonly Ledger[];
-  days: readonly number[];
 }
 
 // The most points one line may draw in the window it's shown in. A line with ~1,800 points took
@@ -76,18 +71,17 @@ function pointCount(level: Level, window: TimeWindow, days: readonly number[]) {
 }
 
 // The finest level that fits the budget in `window`.
-export const pickLevel = (window: TimeWindow, days: readonly number[]) =>
+const pickLevel = (window: TimeWindow, days: readonly number[]) =>
   levels.find((level) => pointCount(level, window, days) <= budget) ?? "month";
 
 const rank = (level: Level) => levels.indexOf(level);
 
-// Every line's points across `extent`: each detail window at its own level, wherever two
+// Every line's points across the history: each detail window at its own level, wherever two
 // overlap the finer one, and elsewhere the level that fits the whole extent. Showing a detail
 // window's level outside the visible window lets a zoom animate without changing point counts.
 // All lines share their points' dates, so hovering a date finds every line.
 export function balancePoints(
-  { ledgers, days }: BalanceHistory,
-  extent: TimeWindow,
+  { ledgers, days, extent }: BalanceHistory,
   details: readonly TimeWindow[],
 ): BalancePoint[] {
   const coarse = pickLevel(extent, days);
@@ -147,7 +141,7 @@ export function balancePoints(
     const points = starts.map(({ time, period }, index): BalancePoint => {
       const next = starts[index + 1]?.time ?? extent.to;
       return {
-        key: `${series}:${time}`,
+        key: `${series.id}:${time}`,
         series,
         date: new Date(time),
         balance: balanceBefore(ledger, next),
@@ -163,7 +157,7 @@ export function balancePoints(
     });
     // Ends the line at the extent's right edge.
     points.push({
-      key: `${series}:${extent.to}`,
+      key: `${series.id}:${extent.to}`,
       series,
       date: new Date(extent.to),
       balance: balanceBefore(ledger, extent.to),
