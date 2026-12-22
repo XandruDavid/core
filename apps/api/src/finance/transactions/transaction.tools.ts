@@ -6,6 +6,9 @@ import {
   requireAccess,
   toolResult,
 } from "../../mcp/mcp-tools.ts";
+import { CategoryService } from "../categories/category.service.ts";
+import { bulkUpdateInput, bulkUpdateResult } from "./bulk-update.contract.ts";
+import { resolveChanges } from "./bulk-update.ts";
 import {
   findTransactionsQuery,
   findTransactionsResult,
@@ -14,7 +17,6 @@ import {
   createTransactionInput,
   splitInput,
   transaction,
-  updateTransactionInput,
 } from "./transaction.contract.ts";
 import { TransactionService } from "./transaction.service.ts";
 
@@ -22,7 +24,10 @@ const ids = z.array(z.uuid()).min(1);
 
 @Injectable()
 export class TransactionTools implements McpTools {
-  constructor(private readonly transactions: TransactionService) {}
+  constructor(
+    private readonly transactions: TransactionService,
+    private readonly categories: CategoryService,
+  ) {}
 
   register(server: McpServer, userId: string): void {
     server.registerTool(
@@ -42,22 +47,27 @@ export class TransactionTools implements McpTools {
       "update_transactions",
       {
         description:
-          "Changes one or many transactions at once, all or none: each change sets the given fields on every transaction it lists. Set reviewed to true only for details the user has confirmed. To rename a payee, find its transactions and set the new name on all of them.",
-        inputSchema: z.object({
-          changes: z
-            .array(
-              updateTransactionInput.omit({ splits: true }).extend({ ids }),
-            )
-            .min(1),
-        }),
-        outputSchema: z.object({ updated: z.int() }),
+          "Changes many transactions at once, all or none: each change sets the given fields on every transaction it matches, by ids or by names. Prefer names while reviewing, so you don't have to write out ids. Set reviewed to true only for details the user has confirmed. To rename a payee on reviewed transactions, find them and set the new name on their ids.",
+        inputSchema: bulkUpdateInput,
+        outputSchema: bulkUpdateResult,
         annotations: { idempotentHint: true },
         scopeChallenge: requireAccess("finance", "write"),
       },
-      async ({ changes }) => {
-        await this.transactions.updateMany(userId, changes);
+      async (input) => {
+        const [transactions, categories] = await Promise.all([
+          this.transactions.findAll(userId),
+          this.categories.list(userId),
+        ]);
+        const changes = resolveChanges(input, transactions, categories);
+        if (!input.dryRun) {
+          await this.transactions.updateMany(
+            userId,
+            changes.map(({ update }) => update),
+          );
+        }
         return toolResult({
-          updated: new Set(changes.flatMap((change) => change.ids)).size,
+          updated: new Set(changes.flatMap(({ update }) => update.ids)).size,
+          changes: changes.map(({ count, total }) => ({ count, total })),
         });
       },
     );
