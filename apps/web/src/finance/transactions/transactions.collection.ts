@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { BasicIndex, collectionOptions } from "@tanstack/react-db";
 import { queryCollectionOptions } from "@tanstack/query-db-collection";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
-import { apiFetch } from "../api/api-fetch.ts";
+import { apiFetch } from "../../api/api-fetch.ts";
 
 // All the user's transactions, loaded once and kept in sync through TanStack Query. A split
 // transaction's parts are nested in it rather than being rows of their own.

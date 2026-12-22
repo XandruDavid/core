@@ -1,8 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useMemo } from "react";
-import { accounts } from "./accounts.collection.ts";
-import { categories } from "./categories.collection.ts";
+import { accounts } from "../accounts/accounts.collection.ts";
+import { useCategoryNames } from "../categories/category-names.ts";
 import { transactions } from "./transactions.collection.ts";
 
 // A transaction with the names its ids stand for.
@@ -20,9 +20,7 @@ export function useTransactionRows(): TransactionRow[] {
   const { data: accountRows } = useLiveQuery((q) =>
     q.from({ account: accounts }),
   );
-  const { data: categoryRows } = useLiveQuery((q) =>
-    q.from({ category: categories }),
-  );
+  const categoryNames = useCategoryNames();
   const { data } = useLiveQuery((q) =>
     q
       .from({ transaction: transactions })
@@ -31,10 +29,7 @@ export function useTransactionRows(): TransactionRow[] {
   );
 
   return useMemo(() => {
-    const names = (rows: readonly { id: string; name: string }[]) =>
-      new Map(rows.map(({ id, name }) => [id, name]));
-    const accountNames = names(accountRows);
-    const categoryNames = names(categoryRows);
+    const accountNames = new Map(accountRows.map(({ id, name }) => [id, name]));
 
     return data.map((transaction) => {
       const { splits, importedRow } = transaction;
@@ -70,5 +65,5 @@ export function useTransactionRows(): TransactionRow[] {
           .toLowerCase(),
       };
     });
-  }, [accountRows, categoryRows, data]);
+  }, [accountRows, categoryNames, data]);
 }

@@ -1,24 +1,11 @@
 import type { ChartPoint } from "@tanstack/charts";
-import { useLiveQuery } from "@tanstack/react-db";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { BalancePoint } from "./balance-detail.ts";
 import { netWorth } from "./balance-history.ts";
-import { categories } from "./categories.collection.ts";
+import { useCategoryNames } from "./categories/category-names.ts";
+import { formatChange, formatDay, formatMoney } from "./format.ts";
 
-const money = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "EUR",
-});
-const signed = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "EUR",
-  signDisplay: "exceptZero",
-});
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 const monthFormat = new Intl.DateTimeFormat(undefined, {
   month: "long",
   year: "numeric",
@@ -29,18 +16,13 @@ const monthFormat = new Intl.DateTimeFormat(undefined, {
 function periodLabel({ date, period }: BalancePoint) {
   if (period === "today") return "Today";
   if (period === "month") return monthFormat.format(date);
-  if (period === "week") return `Week of ${dayFormat.format(date)}`;
-  return dayFormat.format(date);
+  if (period === "week") return `Week of ${formatDay(date)}`;
+  return formatDay(date);
 }
 const shownTransactions = 4;
 const gap = 4;
 // The date label's height above the plot's top; the cards start below it.
 const dateHeight = 22;
-
-function useCategoryNames() {
-  const { data } = useLiveQuery((q) => q.from({ category: categories }));
-  return useMemo(() => new Map(data.map(({ id, name }) => [id, name])), [data]);
-}
 
 // One card per focused line, beside its point: the line's balance and, at the transaction level,
 // the day's change and the account's transactions. Cards that would overlap are pushed apart.
@@ -144,12 +126,9 @@ export function BalanceCards({
         }}
       >
         <div>
-          {series}: <strong>{money.format(balance / 100)}</strong>
+          {series}: <strong>{formatMoney(balance)}</strong>
           {period === "transaction" && change !== 0 && (
-            <span style={{ color: "#6b7280" }}>
-              {" "}
-              ({signed.format(change / 100)})
-            </span>
+            <span style={{ color: "#6b7280" }}> ({formatChange(change)})</span>
           )}
         </div>
         {listed.slice(0, shownTransactions).map((transaction) => (
@@ -162,7 +141,7 @@ export function BalanceCards({
             }}
           >
             <span style={{ color: "#4b5563" }}>{describe(transaction)}</span>
-            <span>{signed.format(transaction.amount / 100)}</span>
+            <span>{formatChange(transaction.amount)}</span>
           </div>
         ))}
         {listed.length > shownTransactions && (

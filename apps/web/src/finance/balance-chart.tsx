@@ -21,13 +21,8 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BalanceCards } from "./balance-cards.tsx";
 import { type BalancePoint, balancePoints } from "./balance-detail.ts";
 import { day, type TimeWindow, useBalanceLedgers } from "./balance-history.ts";
+import { formatWholeEuros } from "./format.ts";
 
-const money = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-const format = (cents: number) => money.format(cents / 100);
 const height = 360;
 
 // Each range and how many months back it reaches; null shows everything.
@@ -271,7 +266,7 @@ export function BalanceChart() {
         y: {
           scale: scaleLinear().domain([low, high]).nice(),
           grid: true,
-          axis: { ticks: { format: format } },
+          axis: { ticks: { format: formatWholeEuros } },
         },
       },
       controls: [

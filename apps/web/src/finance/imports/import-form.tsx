@@ -5,8 +5,8 @@ import type {
   ImportTransactionsInput,
 } from "api/finance/imports/import.contract";
 import { type DragEvent, useState } from "react";
-import { apiFetch } from "../api/api-fetch.ts";
-import { accounts } from "./accounts.collection.ts";
+import { apiFetch } from "../../api/api-fetch.ts";
+import { accounts } from "../accounts/accounts.collection.ts";
 
 const importFile = (input: ImportTransactionsInput) =>
   apiFetch<ImportResult>("/finance/imports", {

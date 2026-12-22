@@ -1,8 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { accounts } from "./accounts.collection.ts";
-import { categories } from "./categories.collection.ts";
-import { categoryGroups } from "./category-groups.collection.ts";
+import { accounts } from "../accounts/accounts.collection.ts";
+import { categories } from "../categories/categories.collection.ts";
+import { categoryGroups } from "../categories/category-groups.collection.ts";
 import { useTransactionRows } from "./transaction-rows.ts";
 import {
   type TransactionsSearch,

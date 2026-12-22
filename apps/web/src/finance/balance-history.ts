@@ -1,8 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useMemo } from "react";
-import { accounts } from "./accounts.collection.ts";
-import { transactions } from "./transactions.collection.ts";
+import { accounts } from "./accounts/accounts.collection.ts";
+import { transactions } from "./transactions/transactions.collection.ts";
 
 export const netWorth = "Net worth";
 export const day = 24 * 60 * 60 * 1000;

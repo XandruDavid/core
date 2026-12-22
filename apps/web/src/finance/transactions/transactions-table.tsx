@@ -13,20 +13,12 @@ import {
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, useMemo, useRef } from "react";
+import { formatDay, formatMoney } from "../format.ts";
 import type { TransactionRow } from "./transaction-rows.ts";
 import {
   type TransactionsSearch,
   uncategorised,
 } from "./transactions-search.ts";
-
-const money = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "EUR",
-});
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -44,7 +36,7 @@ const columns = helper.columns([
   helper.accessor("date", {
     header: "Date",
     sortFn: "basic",
-    cell: ({ getValue }) => dayFormat.format(new Date(getValue())),
+    cell: ({ getValue }) => formatDay(new Date(getValue())),
     filterFn: (row, _, { from, to }: TransactionsSearch) =>
       (!from || row.original.date >= from) && (!to || row.original.date <= to),
   }),
@@ -79,7 +71,7 @@ const columns = helper.columns([
   helper.accessor("amount", {
     header: "Amount",
     sortFn: "basic",
-    cell: ({ getValue }) => money.format(getValue() / 100),
+    cell: ({ getValue }) => formatMoney(getValue()),
   }),
 ]);
 
@@ -161,7 +153,7 @@ export function TransactionsTable({
   return (
     <>
       <p role="status">
-        {rows.length.toLocaleString()} transactions, {money.format(total / 100)}
+        {rows.length.toLocaleString()} transactions, {formatMoney(total)}
       </p>
       <div ref={scroller} style={{ flex: 1, minHeight: 200, overflow: "auto" }}>
         <table
