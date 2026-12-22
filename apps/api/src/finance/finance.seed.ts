@@ -10,14 +10,14 @@
 import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { user } from "../auth/auth.schema.ts";
+import { db } from "../database/database.ts";
 import { env } from "../env.ts";
-import { AccountService } from "../finance/accounts/account.service.ts";
-import { CategoryService } from "../finance/categories/category.service.ts";
-import type { CategoryGroup } from "../finance/categories/category-group.contract.ts";
-import { CategoryGroupService } from "../finance/categories/category-group.service.ts";
-import type { CreateTransactionInput } from "../finance/transactions/transaction.contract.ts";
-import { TransactionService } from "../finance/transactions/transaction.service.ts";
-import { db } from "./database.ts";
+import { AccountService } from "./accounts/account.service.ts";
+import { CategoryService } from "./categories/category.service.ts";
+import type { CategoryGroup } from "./categories/category-group.contract.ts";
+import { CategoryGroupService } from "./categories/category-group.service.ts";
+import type { CreateTransactionInput } from "./transactions/transaction.contract.ts";
+import { TransactionService } from "./transactions/transaction.service.ts";
 
 if (!["localhost", "127.0.0.1"].includes(new URL(env.DATABASE_URL).hostname)) {
   throw new Error("The seed only runs against a local database");
@@ -33,8 +33,7 @@ const {
 } = await auth.api.signUpEmail({ body: { email, password, name: "Demo" } });
 
 const accounts = new AccountService();
-const groups = new CategoryGroupService();
-const categories = new CategoryService(groups);
+const categories = new CategoryService(new CategoryGroupService());
 const transactions = new TransactionService();
 
 // Mulberry32: small, fast and seedable.
@@ -76,20 +75,16 @@ const kinds: Record<string, CategoryGroup["kind"]> = {
   Income: "income",
   Transfers: "transfer",
 };
-const category = new Map<string, string>();
-for (const [name, children] of Object.entries(tree)) {
-  const group = await groups.create(userId, {
+const { groups } = await categories.addTree(userId, {
+  groups: Object.entries(tree).map(([name, children]) => ({
     name,
-    kind: kinds[name] ?? "spending",
-  });
-  for (const child of children) {
-    const { id } = await categories.create(userId, {
-      groupId: group.id,
-      name: child,
-    });
-    category.set(child, id);
-  }
-}
+    kind: kinds[name],
+    categories: children,
+  })),
+});
+const category = new Map(
+  groups.flatMap((group) => group.categories.map(({ id, name }) => [name, id])),
+);
 
 // Everyday spending: each category's share of what's left after fixed costs and saving, how many
 // payments a month, and where they go.
