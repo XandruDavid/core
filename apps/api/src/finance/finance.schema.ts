@@ -106,12 +106,15 @@ export const transactions = finance.table(
     payee: text("payee"),
     categoryId: uuid("category_id"),
     notes: text("notes"),
+    // Whether the user has confirmed the payee, category and notes. Imported rows start out
+    // unreviewed; what the user enters by hand is reviewed already.
+    reviewed: boolean("reviewed").notNull().default(true),
     // Set on the parts of a split transaction: the transaction they split.
     parentId: uuid("parent_id"),
     // Set on imported transactions: the source row exactly as in the file, keyed by its headers,
     // never changed. json rather than jsonb keeps it as written, keys in the file's order.
     importedRow: json("imported_row").$type<Record<string, string>>(),
-    // Set on imported transactions: identifies the source row, so re-importing it adds nothing.
+    // Set on imported transactions: identifies the payment, so re-importing it adds nothing.
     importId: text("import_id"),
   },
   // Every reference includes user_id, so a transaction can only point at the same user's rows.

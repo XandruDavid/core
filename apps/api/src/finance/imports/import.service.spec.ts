@@ -40,6 +40,10 @@ describe("ImportService", () => {
 
     const imported = await listed(accountId);
     expect(
+      // Bank data is a starting point, for the user to review.
+      imported.every(({ reviewed }) => !reviewed),
+    ).toBe(true);
+    expect(
       imported.map(({ date, amount, payee, notes }) => ({
         date,
         amount,
@@ -86,6 +90,20 @@ describe("ImportService", () => {
       }),
     ).toEqual({ added: 2, skipped: 2 });
     expect(await listed(accountId)).toHaveLength(4);
+  });
+
+  it("recognises a payment after the bank changes how it writes the row", async () => {
+    const accountId = await account();
+    await imports.import(alice, { accountId, file: csv(rent, coffee) });
+
+    expect(
+      await imports.import(alice, {
+        accountId,
+        file: csv(rent, coffee)
+          .replaceAll("Main Account", "Everyday")
+          .replace("-4.1,", "-4.10,"),
+      }),
+    ).toEqual({ added: 0, skipped: 2 });
   });
 
   it("changes nothing on a dry run", async () => {

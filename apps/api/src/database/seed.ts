@@ -5,7 +5,7 @@
 //
 // The story: a checking account that starts near 4k; a net salary of 2.1k in the first year, 3.3k
 // in the second and 4.3k after; rent around 23% of salary; everyday spending that grows with
-// income, 1–10% of it uncategorised each month; a 6k furniture purchase a year ago, partly paid
+// income, 1–10% of it unreviewed each month; a 6k furniture purchase a year ago, partly paid
 // with a 5k loan repaid over 24 months; and 350 a month invested over the last 21 months.
 import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
@@ -265,7 +265,7 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
     });
   }
 
-  // Everyday spending, with 1–10% of it left uncategorised for review.
+  // Everyday spending, with 1–10% of it left uncategorised and unreviewed.
   const budget = year.salary * (1 - year.saved) - fixed;
   const everyday: Row[] = [];
   for (const { category, share, count, payees } of spending) {
@@ -298,7 +298,11 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
     a.date.localeCompare(b.date),
   )) {
     if (row.date > todayDate) continue;
-    created.push({ ...row, categoryId: name && category.get(name) });
+    created.push({
+      ...row,
+      categoryId: name && category.get(name),
+      reviewed: name !== undefined,
+    });
   }
 }
 await transactions.createMany(userId, created);

@@ -165,6 +165,7 @@ export class TransactionService {
         ...splitColumns,
         accountId: transactions.accountId,
         date: transactions.date,
+        reviewed: transactions.reviewed,
         importedRow: transactions.importedRow,
       })
       .from(transactions)

@@ -64,6 +64,13 @@
       "when": 1797971942602,
       "tag": "0008_finance_flat_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797971994401,
+      "tag": "0009_finance_transaction_reviewed",
+      "breakpoints": true
     }
   ]
 }

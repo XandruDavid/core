@@ -10,6 +10,11 @@ const payee = z
   .max(200)
   .describe("Who the money went to or came from");
 const notes = z.string().trim().max(1000);
+const reviewed = z
+  .boolean()
+  .describe(
+    "Whether the user has confirmed the transaction's details; imported ones start out unreviewed",
+  );
 
 // A part of a split transaction. It shares the transaction's account and date.
 export const split = z.object({
@@ -29,6 +34,7 @@ export const transaction = z.object({
   payee: z.string().nullable(),
   categoryId: z.uuid().nullable(),
   notes: z.string().nullable(),
+  reviewed,
   splits: z
     .array(split)
     .describe("For a split transaction: its parts, which carry the categories"),
@@ -59,6 +65,7 @@ export const createTransactionInput = z.object({
   payee: payee.nullish(),
   categoryId: z.uuid().nullish(),
   notes: notes.nullish(),
+  reviewed: reviewed.optional(),
   splits: z
     .array(splitInput)
     .min(2)

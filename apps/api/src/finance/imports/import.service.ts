@@ -5,16 +5,15 @@ import { found } from "../../database/errors.ts";
 import { accounts, transactions } from "../finance.schema.ts";
 import { parseCsv } from "./csv.ts";
 import { formatFor } from "./formats.ts";
+import type { ImportedFields } from "./import-format.ts";
 import type {
   ImportResult,
   ImportTransactionsInput,
 } from "./import.contract.ts";
 
 // Imports a bank export into an account. Each row is kept exactly as in the file, keyed by its
-// headers, and identified by a hash of it plus its occurrence in the file, so identical rows
-// (the same coffee twice a day) all import and re-importing an overlapping export adds nothing.
-//
-// The payee starts as the bank's name and the notes as the payment reference.
+// headers. The payee starts as the bank's name and the notes as the payment reference, for the
+// user to review.
 @Injectable()
 export class ImportService {
   async import(
@@ -58,6 +57,7 @@ export class ImportService {
           amount: row.amount,
           payee: row.name,
           notes: row.reference,
+          reviewed: false,
           importedRow: row.importedRow,
           importId: row.importId,
         })),
@@ -91,17 +91,12 @@ function readRows(file: string) {
     const importedRow = Object.fromEntries(
       headers.map((header, j) => [header, cells[j] ?? ""]),
     );
-    const hash = new Bun.CryptoHasher("sha256")
-      .update(JSON.stringify(importedRow))
-      .digest("hex");
-    const occurrence = (occurrences.get(hash) ?? 0) + 1;
-    occurrences.set(hash, occurrence);
     try {
-      return {
-        ...format.read(importedRow),
-        importedRow,
-        importId: `${hash}-${occurrence}`,
-      };
+      const fields = format.read(importedRow);
+      const hash = paymentHash(fields);
+      const occurrence = (occurrences.get(hash) ?? 0) + 1;
+      occurrences.set(hash, occurrence);
+      return { ...fields, importedRow, importId: `${hash}-${occurrence}` };
     } catch (error) {
       throw new BadRequestException(
         `Line ${line}: ${error instanceof Error ? error.message : String(error)}`,
@@ -109,3 +104,19 @@ function readRows(file: string) {
     }
   });
 }
+
+// Identifies a payment by what the bank says about it rather than by the raw row, which can
+// change between exports: it includes the account's name and how amounts are written. Identical
+// payments (the same coffee twice a day) share a hash; their occurrence in the file tells them
+// apart.
+const paymentHash = ({
+  date,
+  amount,
+  name,
+  iban,
+  reference,
+  type,
+}: ImportedFields) =>
+  new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify([date, amount, name, iban, reference, type]))
+    .digest("hex");

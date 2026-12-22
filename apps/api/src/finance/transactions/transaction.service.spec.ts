@@ -60,6 +60,7 @@ describe("TransactionService", () => {
       payee: "Rewe",
       categoryId: groceries.id,
       notes: "Weekly shop",
+      reviewed: true,
       splits: [],
       importedRow: null,
     });
