@@ -44,6 +44,6 @@ export const foundTransaction = transaction.omit({ importedRow: true }).extend({
 export type FoundTransaction = z.infer<typeof foundTransaction>;
 
 export const findTransactionsResult = z.object({
-  total: z.int().describe("How many match, beyond the ones returned"),
+  total: z.int().describe("How many match, including any not returned"),
   transactions: z.array(foundTransaction),
 });

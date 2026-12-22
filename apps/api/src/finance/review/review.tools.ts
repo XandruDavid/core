@@ -21,9 +21,11 @@ export class ReviewTools implements McpTools {
     server.registerTool(
       "get_transactions_to_review",
       {
-        description: `Summarises the imported transactions the user hasn't reviewed yet, one group per name, biggest groups first. Each group shows how the user handled that name before. Pass names to see a group's transactions, such as when its amounts or references don't look alike.
+        description: `Summarises the imported transactions the user hasn't reviewed yet, one group per bank name, biggest groups first. Each group shows how the user handled that name before. Amounts are in cents, negative for money going out.
 
-Suggest a clean payee name and a category for each group, using the past decisions and what you know about the merchant. Point out what doesn't fit the past, such as an unusually large amount, instead of assuming the same category. A payment to or from another of the user's own accounts belongs in a transfer category. Once the user agrees, save it with update_transactions, passing the groups' names, their count as expectedCount, and reviewed: true.`,
+Suggest a clean payee name and a category for each group, using the past decisions and what you know about the merchant. One merchant can have several names, such as with a different code each time: treat those alike. Pass names to see a group's transactions when its amounts or references suggest they aren't all the same thing, such as a salary and a refund from one employer. Point out what doesn't fit the past, such as an unusually large amount, instead of assuming the same category. A payment to or from another of the user's own accounts belongs in a transfer category.
+
+Once the user agrees, save whole groups by name with update_transactions.`,
         inputSchema: reviewQuery,
         outputSchema: reviewResult,
         annotations: { readOnlyHint: true },

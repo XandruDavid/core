@@ -4,7 +4,12 @@ import { foundTransaction } from "../transactions/transaction-search.contract.ts
 // The shapes an agent reviews imported transactions with.
 
 export const reviewQuery = z.object({
-  accountId: z.uuid().optional(),
+  accountId: z
+    .uuid()
+    .optional()
+    .describe(
+      "Only this account's transactions. Counts then leave out other accounts, while update_transactions matches names in all of them.",
+    ),
   names: z
     .array(z.string().trim().min(1))
     .min(1)
@@ -16,7 +21,7 @@ export const reviewQuery = z.object({
     .min(0)
     .default(0)
     .describe(
-      "Groups to pass over: ones you already have, or that the user wants to leave open",
+      "Groups to pass over to get the next page. Reviewed groups drop off the list, so after saving count only the ones still open.",
     ),
 });
 export type ReviewQuery = z.input<typeof reviewQuery>;
@@ -46,7 +51,7 @@ export const reviewGroup = z.object({
   lastDate: z.iso.date(),
   references: z
     .array(z.string())
-    .describe("Up to three of the bank's payment references"),
+    .describe("Up to three different payment references from the bank"),
   handledBefore: z
     .array(decision)
     .describe(
@@ -54,7 +59,9 @@ export const reviewGroup = z.object({
     ),
   suggested: z
     .array(decision)
-    .describe("Categories saved on these that the user hasn't confirmed yet"),
+    .describe(
+      "Payees and categories already saved on some of these, which the user hasn't confirmed yet",
+    ),
   transactions: z
     .array(foundTransaction)
     .optional()
@@ -66,7 +73,7 @@ export const reviewResult = z.object({
   unreviewed: z.int().describe("How many transactions need review in total"),
   groupCount: z
     .int()
-    .describe("How many groups match, beyond the ones returned"),
+    .describe("How many groups there are, including any not returned"),
   groups: z.array(reviewGroup),
 });
 export type ReviewResult = z.infer<typeof reviewResult>;

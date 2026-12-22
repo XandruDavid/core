@@ -33,7 +33,7 @@ export class ImportTools implements McpTools {
       "import_transactions",
       {
         description:
-          "Imports a bank export into an account, such as an N26 CSV file the user has. Send the file with create_import_upload and pass its uploadId; the same upload works for a dryRun and the import after it. Rows imported before are skipped, so overlapping exports are safe. Use dryRun first to see how many rows would be added. Imported transactions need review; get_transactions_to_review returns them.",
+          "Imports a bank export into an account, such as an N26 CSV file the user has. Send the file with create_import_upload and pass its uploadId; the same upload works for a dryRun and the import after it. Rows imported before are skipped, so overlapping exports are safe. Use dryRun first to see how many rows would be added. Imported transactions need review; continue with get_transactions_to_review.",
         inputSchema: importTransactionsInput.omit({ file: true }).extend({
           uploadId: z.string().optional().describe("From create_import_upload"),
           file: z

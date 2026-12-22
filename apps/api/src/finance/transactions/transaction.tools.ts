@@ -34,7 +34,7 @@ export class TransactionTools implements McpTools {
       "find_transactions",
       {
         description:
-          "Finds the user's transactions, newest first: by text, account, dates, amount, category or whether they're reviewed. Amounts are in cents, negative for money going out.",
+          "Finds the user's transactions, newest first: by text, account, dates, amount, category or whether they're reviewed. For an overview of unreviewed ones, get_transactions_to_review is much shorter. Amounts are in cents, negative for money going out.",
         inputSchema: findTransactionsQuery,
         outputSchema: findTransactionsResult,
         annotations: { readOnlyHint: true },
@@ -47,7 +47,7 @@ export class TransactionTools implements McpTools {
       "update_transactions",
       {
         description:
-          "Changes many transactions at once, all or none: each change sets the given fields on every transaction it matches, by ids or by names. Prefer names while reviewing, so you don't have to write out ids. Set reviewed to true only for details the user has confirmed. To rename a payee on reviewed transactions, find them and set the new name on their ids.",
+          "Changes many transactions at once, all or none: each change sets the given fields on every transaction it matches. While reviewing, match whole groups by names rather than writing out ids. Names never match reviewed transactions; change those by ids from find_transactions. Set reviewed to true only for details the user has confirmed.",
         inputSchema: bulkUpdateInput,
         outputSchema: bulkUpdateResult,
         annotations: { idempotentHint: true },

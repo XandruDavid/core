@@ -10,31 +10,41 @@ export const transactionChange = updateTransactionInput
       .array(z.uuid())
       .min(1)
       .optional()
-      .describe("The transactions to change; or pass names instead"),
+      .describe(
+        "The transactions to change, reviewed or not. Give each change either ids or names.",
+      ),
     names: z
       .array(z.string().trim().min(1))
       .min(1)
       .optional()
       .describe(
-        "Changes every unreviewed transaction with these names, as get_transactions_to_review returns them. Reviewed ones stay as they are; change those by id.",
+        "Changes every unreviewed transaction with these bank names, in all accounts. Take the names from get_transactions_to_review, and list all that get the same payee and category together.",
       ),
     exceptIds: z
       .array(z.uuid())
       .optional()
-      .describe("With names: transactions to leave out"),
+      .describe(
+        "With names: transactions to leave out, such as ones to change differently by ids",
+      ),
     expectedCount: z
       .int()
       .min(0)
       .optional()
       .describe(
-        "How many transactions the change should match; nothing is saved if it doesn't. Required with names: add up the groups' counts, less exceptIds.",
+        "Required with names, unless it's a dryRun: the sum of the groups' counts, less exceptIds. If the change matches another number, nothing is saved.",
       ),
+    categoryId: z
+      .uuid()
+      .nullish()
+      .describe("Instead of category; null removes the category"),
     category: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe("The category's name, instead of its categoryId"),
+      .describe(
+        "The category's name exactly as in list_categories; create a missing one with add_categories first",
+      ),
   });
 export type TransactionChange = z.infer<typeof transactionChange>;
 
