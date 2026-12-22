@@ -70,10 +70,14 @@ const review = z.object({
   groups: z.array(
     z.object({
       name: z.string(),
+      count: z.number(),
       handledBefore: z.array(
-        z.object({ payee: z.string(), amountMin: z.number() }),
+        z.object({
+          payee: z.string(),
+          category: z.string(),
+          amountMin: z.number(),
+        }),
       ),
-      transactions: z.array(withId),
     }),
   ),
 });
@@ -135,12 +139,11 @@ describe("McpService", () => {
       { name: "N26", type: "checking" },
       withId,
     );
-    const { groups } = await call(
+    await call(
       "add_categories",
       { groups: [{ name: "Digital", categories: ["Subscriptions"] }] },
-      z.object({ groups: z.array(z.object({ categories: z.array(withId) })) }),
+      z.object({}),
     );
-    const categoryId = groups[0]?.categories[0]?.id;
     const months = [row("2026-10-01", "-10.99"), row("2026-11-01", "-10.99")];
     const importFile = async (rows: string[]) => {
       const { uploadId } = await call(
@@ -160,16 +163,33 @@ describe("McpService", () => {
     const first = await call("get_transactions_to_review", {}, review);
     expect(first).toMatchObject({
       unreviewed: 2,
-      groups: [{ name: "APPLE.COM/BILL", handledBefore: [] }],
+      groups: [{ name: "APPLE.COM/BILL", count: 2, handledBefore: [] }],
     });
-    const ids = first.groups.flatMap((group) =>
-      group.transactions.map(({ id }) => id),
-    );
-    await call(
-      "update_transactions",
-      { changes: [{ ids, payee: "Apple", categoryId, reviewed: true }] },
-      z.object({ updated: z.literal(2) }),
-    );
+    const update = (input: object) =>
+      call(
+        "update_transactions",
+        input,
+        z.object({
+          updated: z.number(),
+          changes: z.array(z.object({ count: z.number(), total: z.number() })),
+        }),
+      );
+    const change = {
+      names: ["APPLE.COM/BILL"],
+      payee: "Apple",
+      category: "Subscriptions",
+      reviewed: true,
+    };
+    const matched = { updated: 2, changes: [{ count: 2, total: -2198 }] };
+    expect(await update({ changes: [change], dryRun: true })).toEqual(matched);
+    // Neither the dry run nor a change that matches more than expected saves anything.
+    await expect(
+      update({ changes: [{ ...change, expectedCount: 1 }] }),
+    ).rejects.toThrow("matches 2 transactions");
+    expect(await call("get_transactions_to_review", {}, review)).toEqual(first);
+    expect(
+      await update({ changes: [{ ...change, expectedCount: 2 }] }),
+    ).toEqual(matched);
 
     // Next month's export overlaps, and brings a phone from the same shop.
     expect(
@@ -177,7 +197,13 @@ describe("McpService", () => {
     ).toEqual({ added: 1 });
     expect(await call("get_transactions_to_review", {}, review)).toMatchObject({
       unreviewed: 1,
-      groups: [{ handledBefore: [{ payee: "Apple", amountMin: -1099 }] }],
+      groups: [
+        {
+          handledBefore: [
+            { payee: "Apple", category: "Subscriptions", amountMin: -1099 },
+          ],
+        },
+      ],
     });
     expect(
       await call(

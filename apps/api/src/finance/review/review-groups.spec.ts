@@ -25,6 +25,12 @@ const reviewed = (
   rest: Partial<FoundTransaction>,
 ) => transaction(bankName, amount, { reviewed: true, ...rest });
 
+const categories = ["Subscriptions", "Gifts", "Groceries"].map((name) => ({
+  id: name.toLowerCase(),
+  groupId: "everyday",
+  name,
+}));
+
 describe("reviewGroups", () => {
   it("shows how a name was handled before, so an unusual amount stands out", () => {
     const apple = { payee: "Apple", categoryId: "subscriptions" };
@@ -43,58 +49,99 @@ describe("reviewGroups", () => {
           }),
           reviewed("REWE", -500, { categoryId: "groceries" }),
         ],
+        categories,
         {},
       ),
     ).toEqual({
       unreviewed: 1,
+      groupCount: 1,
       groups: [
         {
           name: "APPLE.COM/BILL",
+          count: 1,
+          total: -119900,
+          amountMin: -119900,
+          amountMax: -119900,
+          firstDate: "2026-12-01",
+          lastDate: "2026-12-01",
+          references: [],
           handledBefore: [
             {
-              ...apple,
+              payee: "Apple",
+              category: "Subscriptions",
               split: false,
               count: 2,
               amountMin: -1099,
               amountMax: -99,
               lastDate: "2026-11-01",
             },
-            expect.objectContaining({ categoryId: "gifts", count: 1 }),
+            expect.objectContaining({ category: "Gifts", count: 1 }),
           ],
-          transactions: [iphone],
+          suggested: [],
         },
       ],
     });
   });
 
-  it("returns the biggest groups first, whole, up to about the limit", () => {
+  it("summarises the biggest groups first, a page at a time", () => {
     const rows = [
       transaction("Once", -1),
       ...[-1, -2, -3].map((amount) => transaction("Rewe", amount)),
       ...[-1, -2].map((amount) => transaction("Lidl", amount)),
       transaction("Elsewhere", -1, { accountId: "other" }),
     ];
-    const names = (query: Parameters<typeof reviewGroups>[1]) =>
-      reviewGroups(rows, query).groups.map(({ name }) => name);
+    const names = (query: Parameters<typeof reviewGroups>[2]) =>
+      reviewGroups(rows, categories, query).groups.map(({ name }) => name);
 
-    expect(names({ limit: 2 })).toEqual(["Rewe"]);
-    expect(names({ limit: 5 })).toEqual(["Rewe", "Lidl"]);
-    expect(names({ limit: 5, skipGroups: 1 })).toEqual([
-      "Lidl",
-      "Elsewhere",
-      "Once",
-    ]);
+    expect(names({ limit: 2 })).toEqual(["Rewe", "Lidl"]);
+    expect(names({ limit: 2, skipGroups: 1 })).toEqual(["Lidl", "Elsewhere"]);
     expect(names({ accountId: "other" })).toEqual(["Elsewhere"]);
+    expect(reviewGroups(rows, categories, { limit: 1 })).toMatchObject({
+      unreviewed: 7,
+      groupCount: 4,
+      groups: [{ count: 3, total: -6, amountMin: -3, amountMax: -1 }],
+    });
   });
 
-  it("learns nothing from transactions without a name", () => {
+  it("returns a group's transactions when asked for it by name", () => {
+    const rewe = transaction("REWE", -1);
+    const { groups } = reviewGroups(
+      [rewe, transaction("Lidl", -2)],
+      categories,
+      { names: ["rewe"] },
+    );
+    expect(groups).toMatchObject([{ name: "REWE", transactions: [rewe] }]);
+  });
+
+  it("shows categories saved but not confirmed yet", () => {
+    const { groups } = reviewGroups(
+      [
+        transaction("REWE", -1, { payee: "Rewe", categoryId: "groceries" }),
+        transaction("REWE", -2),
+      ],
+      categories,
+      {},
+    );
+    expect(groups).toMatchObject([
+      {
+        count: 2,
+        handledBefore: [],
+        suggested: [{ payee: "Rewe", category: "Groceries", count: 1 }],
+      },
+    ]);
+  });
+
+  it("learns nothing from transactions without a name, and returns them in full", () => {
     const { groups } = reviewGroups(
       [
         transaction(null, -1),
         transaction(null, -2, { reviewed: true, categoryId: "groceries" }),
       ],
+      categories,
       {},
     );
-    expect(groups).toMatchObject([{ name: null, handledBefore: [] }]);
+    expect(groups).toMatchObject([
+      { name: null, handledBefore: [], transactions: [{ amount: -1 }] },
+    ]);
   });
 });

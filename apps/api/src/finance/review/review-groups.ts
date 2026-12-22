@@ -1,23 +1,23 @@
+import type { Category } from "../categories/category.contract.ts";
+import { partyKey, partyOf } from "../transactions/party.ts";
 import type { FoundTransaction } from "../transactions/transaction-search.contract.ts";
 import type {
-  PastDecision,
+  Decision,
   ReviewGroup,
   ReviewQuery,
   ReviewResult,
 } from "./review.contract.ts";
 
-const nameOf = ({ bank, payee }: FoundTransaction) => bank?.name ?? payee;
+const keyOf = (transaction: FoundTransaction) => partyKey(partyOf(transaction));
 
-// Ignores case and spacing, which banks aren't consistent about.
-const keyOf = (transaction: FoundTransaction) =>
-  (nameOf(transaction) ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-
-// The unreviewed transactions grouped by who they're with, biggest groups first, each with how
+// The unreviewed transactions summarised by who they're with, biggest groups first, each with how
 // reviewed ones with the same name were decided.
 export function reviewGroups(
   transactions: readonly FoundTransaction[],
-  { accountId, limit = 100, skipGroups = 0 }: ReviewQuery,
+  categories: readonly Category[],
+  { accountId, names, limit = 100, skipGroups = 0 }: ReviewQuery,
 ): ReviewResult {
+  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
   const unreviewed = transactions.filter(
     (transaction) =>
       !transaction.reviewed &&
@@ -27,27 +27,71 @@ export function reviewGroups(
     transactions.filter(({ reviewed }) => reviewed),
     keyOf,
   );
+  const wanted = names && new Set(names.map(partyKey));
+  const groups = [...Map.groupBy(unreviewed, keyOf)]
+    .filter(([key]) => !wanted || wanted.has(key))
+    .sort(
+      ([a, one], [b, two]) => two.length - one.length || a.localeCompare(b),
+    );
 
-  const groups: ReviewGroup[] = [];
-  let count = 0;
-  const bySize = [...Map.groupBy(unreviewed, keyOf)].sort(
-    ([a, one], [b, two]) => two.length - one.length || a.localeCompare(b),
-  );
-  for (const [key, members] of bySize.slice(skipGroups)) {
-    if (count > 0 && count + members.length > limit) break;
-    count += members.length;
-    const [first] = members;
-    groups.push({
-      name: first ? nameOf(first) : null,
-      // Without a name there's nothing in common to learn from.
-      handledBefore: key ? decisions(past.get(key) ?? []) : [],
-      transactions: members,
-    });
-  }
-  return { unreviewed: unreviewed.length, groups };
+  return {
+    unreviewed: unreviewed.length,
+    groupCount: groups.length,
+    groups: groups
+      .slice(skipGroups, skipGroups + limit)
+      .map(([key, members]): ReviewGroup => {
+        const [first] = members;
+        const { lastDate, ...amounts } = summary(members);
+        return {
+          name: first ? partyOf(first) : null,
+          count: members.length,
+          total: members.reduce((sum, { amount }) => sum + amount, 0),
+          ...amounts,
+          firstDate: members.reduce(
+            (earliest, { date }) => (date < earliest ? date : earliest),
+            lastDate,
+          ),
+          lastDate,
+          references: references(members),
+          // Without a name there's nothing in common to learn from.
+          handledBefore: key
+            ? decisions(past.get(key) ?? [], categoryNames)
+            : [],
+          suggested: decisions(
+            members.filter(
+              ({ categoryId, splits }) => categoryId || splits.length > 0,
+            ),
+            categoryNames,
+          ),
+          // Ones without a name can't be asked for by it.
+          ...((wanted || !key) && { transactions: members }),
+        };
+      }),
+  };
 }
 
-function decisions(transactions: readonly FoundTransaction[]): PastDecision[] {
+function summary(transactions: readonly FoundTransaction[]) {
+  const amounts = transactions.map(({ amount }) => amount);
+  return {
+    amountMin: Math.min(...amounts),
+    amountMax: Math.max(...amounts),
+    lastDate: transactions.reduce(
+      (last, { date }) => (date > last ? date : last),
+      "",
+    ),
+  };
+}
+
+const references = (transactions: readonly FoundTransaction[]): string[] =>
+  [...new Set(transactions.flatMap(({ bank }) => bank?.reference ?? []))].slice(
+    0,
+    3,
+  );
+
+function decisions(
+  transactions: readonly FoundTransaction[],
+  categoryNames: ReadonlyMap<string, string>,
+): Decision[] {
   const alike = Map.groupBy(
     transactions,
     ({ payee, categoryId, splits }) =>
@@ -57,18 +101,12 @@ function decisions(transactions: readonly FoundTransaction[]): PastDecision[] {
     .flatMap((members) => {
       const [first] = members;
       if (!first) return [];
-      const amounts = members.map(({ amount }) => amount);
       return {
         payee: first.payee,
-        categoryId: first.categoryId,
+        category: categoryNames.get(first.categoryId ?? "") ?? null,
         split: first.splits.length > 0,
         count: members.length,
-        amountMin: Math.min(...amounts),
-        amountMax: Math.max(...amounts),
-        lastDate: members.reduce(
-          (last, { date }) => (date > last ? date : last),
-          first.date,
-        ),
+        ...summary(members),
       };
     })
     .sort((a, b) => b.count - a.count);

@@ -42,9 +42,11 @@ The original amount, currency and rate stay in `imported_row`.
 Nothing categorises transactions automatically. A rule can't tell an iPhone from a monthly Apple
 bill; Claude can, given how the user handled that name before.
 
-`get_transactions_to_review` groups unreviewed transactions by the bank's name, with the past
-decisions for that name and their amounts. Claude suggests, the user agrees, and
-`update_transactions` saves many at once with `reviewed: true`.
+`get_transactions_to_review` summarises unreviewed transactions in one entry per bank name, with the
+past decisions for that name and their amounts; full transactions come only for the names asked for.
+Claude suggests, the user agrees, and `update_transactions` saves whole groups by name with
+`reviewed: true`. Names only ever match unreviewed transactions, and the change fails unless it
+matches the expected count, so it can't touch more than Claude has seen or the user has confirmed.
 
 In a real 17-month export, 399 of 529 names appear only once, but about 70% of recent rows have a name
 seen before.
