@@ -1,5 +1,6 @@
 import { BalanceChart } from "./balance-chart.tsx";
 import { useAccountBalances } from "./balances.ts";
+import { ImportForm } from "./import-form.tsx";
 
 const money = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -32,6 +33,8 @@ export function FinancePage() {
       <h2>Totals</h2>
       <p>On budget: {format(total(accounts.filter((a) => a.onBudget)))}</p>
       <p>Net worth: {format(total(accounts))}</p>
+      <h2>Import</h2>
+      <ImportForm />
     </main>
   );
 }
