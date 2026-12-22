@@ -6,6 +6,7 @@ import { TransactionService } from "../transactions/transaction.service.ts";
 import { parseCsv } from "./csv.ts";
 import { cents } from "./import-format.ts";
 import { ImportService } from "./import.service.ts";
+import { n26 } from "./n26.ts";
 
 const accounts = new AccountService();
 const payees = new PayeeService();
@@ -58,7 +59,10 @@ describe("ImportService", () => {
         notes: 'Rent "November"',
       },
     ]);
-    expect(imported.at(-1)?.importedRow).toEqual({
+    const importedRow = imported.at(-1)?.importedRow ?? {};
+    // In the file's order, too.
+    expect(Object.keys(importedRow)).toEqual(n26.headers);
+    expect(importedRow).toEqual({
       "Booking Date": "2026-11-01",
       "Value Date": "2026-11-01",
       "Partner Name": "Jane Doe",

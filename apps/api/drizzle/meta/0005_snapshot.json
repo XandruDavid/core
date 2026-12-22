@@ -1,5 +1,5 @@
 {
-  "id": "6ae8dffc-c975-42f6-bb88-4334bdfdbb51",
+  "id": "b733d629-39cc-4f02-aef4-ed9ddaf044fa",
   "prevId": "1968b137-310a-4b1b-a3b9-1da66ce2b3f0",
   "version": "7",
   "dialect": "postgresql",
@@ -2046,7 +2046,7 @@
         },
         "imported_row": {
           "name": "imported_row",
-          "type": "jsonb",
+          "type": "json",
           "primaryKey": false,
           "notNull": false
         },

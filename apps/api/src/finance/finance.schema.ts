@@ -6,7 +6,7 @@ import {
   foreignKey,
   index,
   integer,
-  jsonb,
+  json,
   pgSchema,
   text,
   timestamp,
@@ -122,8 +122,9 @@ export const transactions = finance.table(
     // Set on both sides of a transfer: the other side, in the other account.
     transferId: uuid("transfer_id"),
     // Set on imported transactions: the source row exactly as in the file, keyed by its headers,
-    // never changed. Re-reading it can redo the mapping and rules.
-    importedRow: jsonb("imported_row").$type<Record<string, string>>(),
+    // never changed. Re-reading it can redo the mapping and rules. json rather than jsonb keeps
+    // it as written, keys in the file's order.
+    importedRow: json("imported_row").$type<Record<string, string>>(),
     // Set on imported transactions: identifies the source row, so re-importing it adds nothing.
     importId: text("import_id"),
   },
