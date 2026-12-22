@@ -4,15 +4,11 @@ import { db } from "../../database/database.ts";
 import { found } from "../../database/errors.ts";
 import { accounts, payees, transactions } from "../finance.schema.ts";
 import { parseCsv } from "./csv.ts";
-import type { ImportFormat } from "./import-format.ts";
+import { formatFor } from "./formats.ts";
 import type {
   ImportResult,
   ImportTransactionsInput,
 } from "./import.contract.ts";
-import { n26 } from "./n26.ts";
-
-// A file's format is the one whose headers its first line has.
-const formats: ImportFormat[] = [n26];
 
 // Imports a bank export into an account. Each row is kept exactly as in the file, keyed by its
 // headers, and identified by a hash of it plus its occurrence in the file, so identical rows
@@ -45,7 +41,7 @@ export class ImportService {
 
     const added = await db.transaction(async (tx) => {
       const names = [
-        ...new Set(fresh.flatMap(({ payee }) => (payee ? [payee] : []))),
+        ...new Set(fresh.flatMap(({ name }) => (name ? [name] : []))),
       ];
       const payeeIds = new Map<string, string>();
       if (names.length > 0) {
@@ -68,8 +64,8 @@ export class ImportService {
             accountId: input.accountId,
             date: row.date,
             amount: row.amount,
-            payeeId: row.payee ? payeeIds.get(row.payee) : null,
-            notes: row.notes,
+            payeeId: row.name ? payeeIds.get(row.name) : null,
+            notes: row.reference,
             importedRow: row.importedRow,
             importId: row.importId,
           })),
@@ -92,11 +88,7 @@ export class ImportService {
 // The file's rows, mapped by its format.
 function readRows(file: string) {
   const [headers = [], ...lines] = parseCsv(file);
-  const format = formats.find(
-    (format) =>
-      format.headers.length === headers.length &&
-      format.headers.every((header, i) => header === headers[i]),
-  );
+  const format = formatFor(headers);
   if (!format) {
     throw new BadRequestException(
       `Unsupported file; its headers are: ${headers.join(", ")}`,
@@ -122,7 +114,7 @@ function readRows(file: string) {
     occurrences.set(hash, occurrence);
     try {
       return {
-        ...format.map(importedRow),
+        ...format.read(importedRow),
         importedRow,
         importId: `${hash}-${occurrence}`,
       };
