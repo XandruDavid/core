@@ -1,6 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
-import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
+import type { McpServer } from "@modelcontextprotocol/server";
+import {
+  type McpTools,
+  requireAccess,
+  toolResult,
+} from "../../mcp/mcp-tools.ts";
 import { importResult, importTransactionsInput } from "./import.contract.ts";
 import { ImportService } from "./import.service.ts";
 
@@ -17,7 +21,7 @@ export class ImportTools implements McpTools {
         inputSchema: importTransactionsInput,
         outputSchema: importResult,
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async (input) => toolResult(await this.imports.import(userId, input)),
     );

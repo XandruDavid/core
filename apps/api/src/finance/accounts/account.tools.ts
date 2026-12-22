@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
+import {
+  type McpTools,
+  requireAccess,
+  toolResult,
+} from "../../mcp/mcp-tools.ts";
 import {
   account,
   accountWithBalance,
@@ -24,7 +28,7 @@ export class AccountTools implements McpTools {
           "Lists the user's financial accounts with their balances. If a balance differs from the bank's, transactions are missing.",
         outputSchema: z.object({ accounts: z.array(accountWithBalance) }),
         annotations: { readOnlyHint: true },
-        scopeChallenge: requireScopes("finance:read"),
+        scopeChallenge: requireAccess("finance", "read"),
       },
       async () =>
         toolResult({ accounts: await this.accounts.listWithBalances(userId) }),
@@ -37,7 +41,7 @@ export class AccountTools implements McpTools {
           "Creates a financial account: a bank account, card, cash, investment or loan.",
         inputSchema: createAccountInput,
         outputSchema: account,
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async (input) => toolResult(await this.accounts.create(userId, input)),
     );
@@ -50,7 +54,7 @@ export class AccountTools implements McpTools {
         inputSchema: updateAccountInput.extend(accountId.shape),
         outputSchema: account,
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id, ...input }) =>
         toolResult(await this.accounts.update(userId, id, input)),
@@ -64,7 +68,7 @@ export class AccountTools implements McpTools {
         inputSchema: accountId,
         outputSchema: accountId,
         annotations: { destructiveHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id }) => {
         await this.accounts.remove(userId, id);

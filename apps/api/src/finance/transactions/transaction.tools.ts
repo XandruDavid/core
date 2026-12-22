@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
+import {
+  type McpTools,
+  requireAccess,
+  toolResult,
+} from "../../mcp/mcp-tools.ts";
 import {
   findTransactionsQuery,
   findTransactionsResult,
@@ -29,7 +33,7 @@ export class TransactionTools implements McpTools {
         inputSchema: findTransactionsQuery,
         outputSchema: findTransactionsResult,
         annotations: { readOnlyHint: true },
-        scopeChallenge: requireScopes("finance:read"),
+        scopeChallenge: requireAccess("finance", "read"),
       },
       async (query) => toolResult(await this.transactions.find(userId, query)),
     );
@@ -48,7 +52,7 @@ export class TransactionTools implements McpTools {
         }),
         outputSchema: z.object({ updated: z.int() }),
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ changes }) => {
         await this.transactions.updateMany(userId, changes);
@@ -66,7 +70,7 @@ export class TransactionTools implements McpTools {
         inputSchema: z.object({ id: z.uuid(), parts: z.array(splitInput) }),
         outputSchema: transaction,
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id, parts }) =>
         toolResult(
@@ -83,7 +87,7 @@ export class TransactionTools implements McpTools {
           transactions: z.array(createTransactionInput).min(1),
         }),
         outputSchema: z.object({ ids }),
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ transactions }) =>
         toolResult({
@@ -99,7 +103,7 @@ export class TransactionTools implements McpTools {
         inputSchema: z.object({ ids }),
         outputSchema: z.object({ ids }),
         annotations: { destructiveHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async (input) => {
         await this.transactions.remove(userId, input.ids);

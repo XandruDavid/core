@@ -21,8 +21,12 @@ async function connect() {
   }).compile();
   const mcp = module.get(McpService);
 
-  const send = async (method: string, params: object) => {
-    const response = await mcp.handler.fetch(
+  const request = (
+    method: string,
+    params: object,
+    scopes = ["finance:read", "finance:write"],
+  ) =>
+    mcp.handler.fetch(
       new Request("http://localhost/mcp", {
         method: "POST",
         headers: {
@@ -35,15 +39,18 @@ async function connect() {
         authInfo: {
           token: "",
           clientId: "test",
-          scopes: ["finance:read", "finance:write"],
+          scopes,
           extra: { userId: alice },
         },
       },
     );
+  const send = async (method: string, params: object) => {
+    const response = await request(method, params);
     const body = await response.text();
     return reply.parse(JSON.parse(body.replace(/^[^{]*data: /s, ""))).result;
   };
   return {
+    request,
     tools: async () =>
       ((await send("tools/list", {})).tools ?? []).map(({ name }) => name),
     // Calls a tool and reads its result as `shape`.
@@ -92,6 +99,25 @@ describe("McpService", () => {
       "update_category_group",
       "update_transactions",
     ]);
+  });
+
+  it("asks for a domain's read and write access together, keeping what was granted", async () => {
+    const { request } = await connect();
+    const challenge = async (name: string, scopes: string[]) => {
+      const response = await request(
+        "tools/call",
+        { name, arguments: {} },
+        scopes,
+      );
+      expect(response.status).toBe(403);
+      return response.headers.get("WWW-Authenticate");
+    };
+    expect(await challenge("list_accounts", ["finance:write"])).toContain(
+      'scope="finance:read finance:write"',
+    );
+    expect(await challenge("create_account", ["offline_access"])).toContain(
+      'scope="finance:write finance:read offline_access"',
+    );
   });
 
   it("takes a new user from a bank export to reviewed transactions", async () => {

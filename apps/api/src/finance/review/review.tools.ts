@@ -1,6 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
-import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
+import type { McpServer } from "@modelcontextprotocol/server";
+import {
+  type McpTools,
+  requireAccess,
+  toolResult,
+} from "../../mcp/mcp-tools.ts";
 import { TransactionService } from "../transactions/transaction.service.ts";
 import { reviewQuery, reviewResult } from "./review.contract.ts";
 import { reviewGroups } from "./review-groups.ts";
@@ -19,7 +23,7 @@ Suggest a clean payee name and a category for them, using the past decisions and
         inputSchema: reviewQuery,
         outputSchema: reviewResult,
         annotations: { readOnlyHint: true },
-        scopeChallenge: requireScopes("finance:read"),
+        scopeChallenge: requireAccess("finance", "read"),
       },
       async (query) =>
         toolResult(

@@ -1,7 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { type McpServer, requireScopes } from "@modelcontextprotocol/server";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
+import {
+  type McpTools,
+  requireAccess,
+  toolResult,
+} from "../../mcp/mcp-tools.ts";
 import { category, updateCategoryInput } from "./category.contract.ts";
 import { CategoryService } from "./category.service.ts";
 import {
@@ -28,7 +32,7 @@ export class CategoryTools implements McpTools {
           "Lists the user's categories in their groups. A group's kind says whether its categories hold spending, income, or transfers between the user's own accounts. Each side of a transfer goes in the same transfer category, so with all accounts tracked its transactions add up to about zero.",
         outputSchema: categoryTree,
         annotations: { readOnlyHint: true },
-        scopeChallenge: requireScopes("finance:read"),
+        scopeChallenge: requireAccess("finance", "read"),
       },
       async () => toolResult(await this.categories.tree(userId)),
     );
@@ -40,7 +44,7 @@ export class CategoryTools implements McpTools {
           "Adds categories to groups, creating the groups that don't exist yet, all or none. Category names are unique across groups. Returns all categories.",
         inputSchema: addCategoriesInput,
         outputSchema: categoryTree,
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async (input) => toolResult(await this.categories.addTree(userId, input)),
     );
@@ -52,7 +56,7 @@ export class CategoryTools implements McpTools {
         inputSchema: updateCategoryInput.extend(id.shape),
         outputSchema: category,
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id, ...input }) =>
         toolResult(await this.categories.update(userId, id, input)),
@@ -66,7 +70,7 @@ export class CategoryTools implements McpTools {
         inputSchema: updateCategoryGroupInput.extend(id.shape),
         outputSchema: categoryGroup,
         annotations: { idempotentHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id, ...input }) =>
         toolResult(await this.groups.update(userId, id, input)),
@@ -80,7 +84,7 @@ export class CategoryTools implements McpTools {
         inputSchema: id,
         outputSchema: id,
         annotations: { destructiveHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id }) => {
         await this.categories.remove(userId, id);
@@ -96,7 +100,7 @@ export class CategoryTools implements McpTools {
         inputSchema: id,
         outputSchema: id,
         annotations: { destructiveHint: true },
-        scopeChallenge: requireScopes("finance:write"),
+        scopeChallenge: requireAccess("finance", "write"),
       },
       async ({ id }) => {
         await this.groups.remove(userId, id);
