@@ -7,7 +7,7 @@ import { day, parseDay, type TimeWindow } from "./time-window.ts";
 
 export const netWorthId = "net-worth";
 
-// One line of the chart.
+// One line of the chart. Its id is the account's, since two accounts can share a name.
 export interface Series {
   id: string;
   name: string;
@@ -53,28 +53,21 @@ export function useBalanceHistory(): BalanceHistory {
   );
 
   return useMemo(() => {
-    const ledgers = [
-      { id: netWorthId, name: "Net worth" },
-      ...accountRows.map(({ name }) => ({ id: name, name })),
-    ].map(({ id, name }, index): Ledger => ({
-      series: {
-        id,
-        name,
-        color: palette[index % palette.length] ?? "currentColor",
-      },
-      transactions: [],
-      times: [],
-      balances: [],
-    }));
-    const [total, ...accountLedgers] = ledgers;
-    const byAccount = new Map(
-      accountRows.map(({ id }, index) => [id, accountLedgers[index]]),
+    const ledgers = [{ id: netWorthId, name: "Net worth" }, ...accountRows].map(
+      ({ id, name }, index): Ledger => ({
+        series: {
+          id,
+          name,
+          color: palette[index % palette.length] ?? "currentColor",
+        },
+        transactions: [],
+        times: [],
+        balances: [],
+      }),
     );
-    const add = (
-      ledger: Ledger | undefined,
-      transaction: Transaction,
-      time: number,
-    ) => {
+    const byId = new Map(ledgers.map((ledger) => [ledger.series.id, ledger]));
+    const add = (id: string, transaction: Transaction, time: number) => {
+      const ledger = byId.get(id);
       if (!ledger) return;
       ledger.transactions.push(transaction);
       ledger.times.push(time);
@@ -84,8 +77,8 @@ export function useBalanceHistory(): BalanceHistory {
     for (const transaction of rows) {
       const time = parseDay(transaction.date);
       if (days.at(-1) !== time) days.push(time);
-      add(byAccount.get(transaction.accountId), transaction, time);
-      add(total, transaction, time);
+      add(transaction.accountId, transaction, time);
+      add(netWorthId, transaction, time);
     }
 
     const now = new Date();
