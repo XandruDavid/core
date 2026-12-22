@@ -1,4 +1,4 @@
-import type { ImportedFields, ImportFormat } from "./import-format.ts";
+import type { ImportedFields, ImportFormat } from "./bank-format.ts";
 import { n26 } from "./n26.ts";
 
 const formats: ImportFormat[] = [n26];

@@ -1,4 +1,4 @@
-import { cents, type ImportFormat, isoDate } from "./import-format.ts";
+import { cents, type ImportFormat, isoDate } from "./bank-format.ts";
 
 // N26's CSV export. Foreign-currency card payments also carry the original amount, currency and
 // rate; those stay in the imported row, and the EUR amount is the transaction's.

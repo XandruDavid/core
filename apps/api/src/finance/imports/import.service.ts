@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../database/database.ts";
-import { found } from "../../database/errors.ts";
-import { accounts, transactions } from "../finance.schema.ts";
+import { AccountService } from "../accounts/account.service.ts";
+import { transactions } from "../finance.schema.ts";
 import { parseCsv } from "./csv.ts";
-import { formatFor } from "./formats.ts";
-import type { ImportedFields } from "./import-format.ts";
+import { formatFor } from "../bank-formats/formats.ts";
+import type { ImportedFields } from "../bank-formats/bank-format.ts";
 import type {
   ImportResult,
   ImportTransactionsInput,
@@ -16,31 +16,27 @@ import type {
 // user to review.
 @Injectable()
 export class ImportService {
+  constructor(private readonly accounts: AccountService) {}
+
   async import(
     userId: string,
     { accountId, file, dryRun }: ImportTransactionsInput,
   ): Promise<ImportResult> {
     const rows = readRows(file);
-    const [[account], existing] = await Promise.all([
-      db
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId))),
-      db
-        .select({ importId: transactions.importId })
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.userId, userId),
-            eq(transactions.accountId, accountId),
-            inArray(
-              transactions.importId,
-              rows.map((row) => row.importId),
-            ),
+    await this.accounts.get(userId, accountId);
+    const existing = await db
+      .select({ importId: transactions.importId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.accountId, accountId),
+          inArray(
+            transactions.importId,
+            rows.map((row) => row.importId),
           ),
         ),
-    ]);
-    found(account, "Account not found");
+      );
     const imported = new Set(existing.map(({ importId }) => importId));
     const fresh = rows.filter((row) => !imported.has(row.importId));
     if (dryRun || fresh.length === 0) {

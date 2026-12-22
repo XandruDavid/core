@@ -6,13 +6,13 @@ import { db } from "../../database/database.ts";
 import { transactions as rows } from "../finance.schema.ts";
 import { TransactionService } from "../transactions/transaction.service.ts";
 import { parseCsv } from "./csv.ts";
-import { cents } from "./import-format.ts";
+import { cents } from "../bank-formats/bank-format.ts";
 import { ImportService } from "./import.service.ts";
-import { n26 } from "./n26.ts";
+import { n26 } from "../bank-formats/n26.ts";
 
 const accounts = new AccountService();
 const transactions = new TransactionService();
-const imports = new ImportService();
+const imports = new ImportService(accounts);
 const [alice, bob] = useTestUsers();
 
 let n = 0;

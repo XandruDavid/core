@@ -16,7 +16,7 @@ import {
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
 import { transactions } from "../finance.schema.ts";
-import { readImportedRow } from "../imports/formats.ts";
+import { readImportedRow } from "../bank-formats/formats.ts";
 import { matching } from "./transaction-filter.ts";
 import type {
   FindTransactionsQuery,
