@@ -15,8 +15,8 @@ export const transactions = collectionOptions(
         apiFetch<Transaction[]>("/finance/transactions", { signal }),
       queryClient: client.requireDependency<QueryClient>("queryClient"),
       getKey: (transaction) => transaction.id,
-    // Indexes the fields live queries filter and join on, such as accountId.
-    autoIndex: "eager",
-    defaultIndexType: BasicIndex,
+      // Indexes the fields live queries filter and join on, such as accountId.
+      autoIndex: "eager",
+      defaultIndexType: BasicIndex,
     }),
 );
