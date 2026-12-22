@@ -43,6 +43,13 @@
       "when": 1797952748452,
       "tag": "0005_finance_transaction_import",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797952935372,
+      "tag": "0006_finance_rules",
+      "breakpoints": true
     }
   ]
 }

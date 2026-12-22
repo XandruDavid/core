@@ -1,7 +1,11 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { useTestUsers } from "../../../test/test-users.ts";
+import { n26File, n26Row } from "../../../test/n26.ts";
 import { AccountService } from "../accounts/account.service.ts";
+import { CategoryService } from "../categories/category.service.ts";
+import { CategoryGroupService } from "../categories/category-group.service.ts";
 import { PayeeService } from "../payees/payee.service.ts";
+import { RuleService } from "../rules/rule.service.ts";
 import { TransactionService } from "../transactions/transaction.service.ts";
 import { parseCsv } from "./csv.ts";
 import { cents } from "./import-format.ts";
@@ -9,9 +13,12 @@ import { ImportService } from "./import.service.ts";
 import { n26 } from "./n26.ts";
 
 const accounts = new AccountService();
+const groups = new CategoryGroupService();
+const categories = new CategoryService();
 const payees = new PayeeService();
 const transactions = new TransactionService();
-const imports = new ImportService();
+const rules = new RuleService(transactions);
+const imports = new ImportService(rules);
 const [alice, bob] = useTestUsers();
 
 let n = 0;
@@ -35,7 +42,7 @@ describe("ImportService", () => {
         accountId,
         file: csv(rent, coffee, coffee, abroad),
       }),
-    ).toEqual({ added: 4, skipped: 0 });
+    ).toEqual({ added: 4, skipped: 0, conflicts: [] });
 
     const imported = await transactions.list(alice, { accountId });
     const names = new Map(
@@ -86,7 +93,7 @@ describe("ImportService", () => {
         accountId,
         file: csv(rent, coffee, coffee, abroad),
       }),
-    ).toEqual({ added: 2, skipped: 2 });
+    ).toEqual({ added: 2, skipped: 2, conflicts: [] });
     expect(await transactions.list(alice, { accountId })).toHaveLength(4);
   });
 
@@ -110,7 +117,7 @@ describe("ImportService", () => {
         file: csv(rent, abroad),
         dryRun: true,
       }),
-    ).toEqual({ added: 1, skipped: 1 });
+    ).toEqual({ added: 1, skipped: 1, conflicts: [] });
     expect(await transactions.list(alice, { accountId })).toHaveLength(1);
   });
 
@@ -138,6 +145,118 @@ describe("ImportService", () => {
     await expect(
       imports.import(alice, { accountId, file: csv(rent) }),
     ).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe("ImportService with rules", () => {
+  // Each test matches on its own IBAN, so rules don't reach other tests' rows.
+  const iban = () => `DE00 ${++n}`;
+  const category = async (name: string) =>
+    categories.create(alice, {
+      groupId: (await groups.create(alice, { name: `Group ${++n}` })).id,
+      name: `${name} ${++n}`,
+    });
+
+  it("sets the payee, category and notes the matching rules set", async () => {
+    const accountId = await account();
+    const rent = await category("Rent");
+    const landlord = await payees.create(alice, { name: `Landlord ${++n}` });
+    const landlordIban = iban();
+    await rules.create(alice, {
+      conditions: { iban: { op: "is", value: landlordIban } },
+      actions: { payeeId: landlord.id, notes: "Flat", appendNotes: true },
+    });
+    await rules.create(alice, {
+      conditions: { payeeId: landlord.id },
+      actions: { categoryId: rent.id },
+    });
+    const name = `Jane Doe ${++n}`;
+
+    await imports.import(alice, {
+      accountId,
+      file: n26File(
+        n26Row({ name, iban: landlordIban, reference: "Nov", amount: "-900" }),
+      ),
+    });
+
+    expect(await transactions.list(alice, { accountId })).toMatchObject([
+      { payeeId: landlord.id, categoryId: rent.id, notes: "Nov Flat" },
+    ]);
+    // No payee named after the bank's name, since a rule set one.
+    expect((await payees.list(alice)).map((payee) => payee.name)).not.toContain(
+      name,
+    );
+  });
+
+  it("imports transfers with both sides, with a category only when leaving the budget", async () => {
+    const accountId = await account();
+    const broker = await accounts.create(alice, {
+      name: `Broker ${++n}`,
+      type: "investment",
+    });
+    const investing = await category("Investing");
+    const brokerIban = iban();
+    await rules.create(alice, {
+      conditions: { iban: { op: "is", value: brokerIban } },
+      actions: { transferAccountId: broker.id, categoryId: investing.id },
+    });
+
+    await imports.import(alice, {
+      accountId,
+      file: n26File(
+        n26Row({ name: "Broker", iban: brokerIban, amount: "-350.00" }),
+      ),
+    });
+
+    const [sent] = await transactions.list(alice, { accountId });
+    expect(sent).toMatchObject({
+      amount: -35000,
+      payeeId: null,
+      categoryId: investing.id,
+      transferAccountId: broker.id,
+    });
+    expect(
+      await transactions.list(alice, { accountId: broker.id }),
+    ).toMatchObject([
+      { amount: 35000, transferId: sent?.id, importedRow: null },
+    ]);
+  });
+
+  it("reports rows matching rules disagree on, leaving the field as if no rule set it", async () => {
+    const accountId = await account();
+    const [one, two] = [await category("One"), await category("Two")];
+    const shared = iban();
+    const ids = [
+      (
+        await rules.create(alice, {
+          conditions: { iban: { op: "is", value: shared } },
+          actions: { categoryId: one.id },
+        })
+      ).id,
+      (
+        await rules.create(alice, {
+          conditions: { iban: { op: "contains", value: shared } },
+          actions: { categoryId: two.id },
+        })
+      ).id,
+    ];
+    const file = n26File(rent, n26Row({ iban: shared, amount: "-1" }));
+
+    expect(
+      await imports.import(alice, { accountId, file, dryRun: true }),
+    ).toEqual({
+      added: 2,
+      skipped: 0,
+      conflicts: [
+        { line: 3, transactionId: null, field: "category", ruleIds: ids },
+      ],
+    });
+    const { conflicts } = await imports.import(alice, { accountId, file });
+    const [first] = await transactions.list(alice, { accountId });
+    expect(conflicts).toEqual([
+      { line: 3, transactionId: first?.id, field: "category", ruleIds: ids },
+    ]);
+    expect(first?.categoryId).toBeNull();
   });
 });
 

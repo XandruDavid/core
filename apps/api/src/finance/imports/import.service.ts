@@ -3,6 +3,12 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { found } from "../../database/errors.ts";
 import { accounts, payees, transactions } from "../finance.schema.ts";
+import { evaluate, notesFor } from "../rules/rule-engine.ts";
+import { RuleService } from "../rules/rule.service.ts";
+import {
+  addCounterparts,
+  categoryAllowed,
+} from "../transactions/transaction.service.ts";
 import { parseCsv } from "./csv.ts";
 import { formatFor } from "./formats.ts";
 import type {
@@ -13,75 +19,135 @@ import type {
 // Imports a bank export into an account. Each row is kept exactly as in the file, keyed by its
 // headers, and identified by a hash of it plus its occurrence in the file, so identical rows
 // (the same coffee twice a day) all import and re-importing an overlapping export adds nothing.
+//
+// The rules then set each new row's payee, category, transfer and notes. Without a rule, the
+// payee is the one named exactly like the bank's name (created if needed) and the notes are the
+// payment reference.
 @Injectable()
 export class ImportService {
+  constructor(private readonly rules: RuleService) {}
+
   async import(
     userId: string,
     input: ImportTransactionsInput,
   ): Promise<ImportResult> {
-    await this.checkAccount(userId, input.accountId);
     const rows = readRows(input.file);
-
-    const ids = new Set(rows.map((row) => row.importId));
-    const existing = await db
-      .select({ importId: transactions.importId })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          eq(transactions.accountId, input.accountId),
-          inArray(transactions.importId, [...ids]),
+    const [ruleList, accountRows, payeeRows, existing] = await Promise.all([
+      this.rules.list(userId),
+      db
+        .select({ id: accounts.id, onBudget: accounts.onBudget })
+        .from(accounts)
+        .where(eq(accounts.userId, userId)),
+      db
+        .select({ id: payees.id, name: payees.name })
+        .from(payees)
+        .where(eq(payees.userId, userId)),
+      db
+        .select({ importId: transactions.importId })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            eq(transactions.accountId, input.accountId),
+            inArray(
+              transactions.importId,
+              rows.map((row) => row.importId),
+            ),
+          ),
         ),
-      );
-    for (const { importId } of existing) if (importId) ids.delete(importId);
-    const fresh = rows.filter((row) => ids.has(row.importId));
+    ]);
+    const accountById = new Map(accountRows.map((row) => [row.id, row]));
+    const account = found(
+      accountById.get(input.accountId),
+      "Account not found",
+    );
+    const payeeNamed = new Map(payeeRows.map(({ id, name }) => [name, id]));
+    const imported = new Set(existing.map(({ importId }) => importId));
+
+    const conflicts: ImportResult["conflicts"] = [];
+    const fresh = rows
+      .filter((row) => !imported.has(row.importId))
+      .map((row) => {
+        const id = Bun.randomUUIDv7();
+        const outcome = evaluate(ruleList, row, (name) => payeeNamed.get(name));
+        for (const conflict of outcome.conflicts) {
+          conflicts.push({
+            line: row.line,
+            transactionId: input.dryRun ? null : id,
+            ...conflict,
+          });
+        }
+        const transferTo =
+          outcome.transferAccountId === account.id
+            ? undefined
+            : accountById.get(outcome.transferAccountId ?? "");
+        return {
+          ...row,
+          id,
+          transferTo,
+          payeeId: transferTo ? null : (outcome.payeeId ?? null),
+          // The payee to find or create by the bank's name, when no rule set one.
+          payeeName: transferTo || outcome.payeeId ? null : row.name,
+          categoryId:
+            outcome.categoryId && categoryAllowed(account, transferTo)
+              ? outcome.categoryId
+              : null,
+          notes: notesFor(outcome, row.reference),
+        };
+      });
+    const skipped = rows.length - fresh.length;
     if (input.dryRun || fresh.length === 0) {
-      return { added: fresh.length, skipped: rows.length - fresh.length };
+      return { added: fresh.length, skipped, conflicts };
     }
 
     const added = await db.transaction(async (tx) => {
       const names = [
-        ...new Set(fresh.flatMap(({ name }) => (name ? [name] : []))),
-      ];
-      const payeeIds = new Map<string, string>();
-      if (names.length > 0) {
-        await tx
-          .insert(payees)
-          .values(names.map((name) => ({ userId, name })))
-          .onConflictDoNothing();
-        const rows = await tx
-          .select({ id: payees.id, name: payees.name })
-          .from(payees)
-          .where(and(eq(payees.userId, userId), inArray(payees.name, names)));
-        for (const { id, name } of rows) payeeIds.set(name, id);
-      }
+        ...new Set(fresh.flatMap(({ payeeName }) => payeeName ?? [])),
+      ].filter((name) => !payeeNamed.has(name));
+      const created =
+        names.length === 0
+          ? []
+          : await tx
+              .insert(payees)
+              .values(names.map((name) => ({ userId, name })))
+              .onConflictDoNothing()
+              .returning({ id: payees.id, name: payees.name });
+      for (const { id, name } of created) payeeNamed.set(name, id);
+
       // A concurrent import of the same rows can't add them twice.
-      return tx
+      const inserted = await tx
         .insert(transactions)
         .values(
           fresh.map((row) => ({
+            id: row.id,
             userId,
-            accountId: input.accountId,
+            accountId: account.id,
             date: row.date,
             amount: row.amount,
-            payeeId: row.name ? payeeIds.get(row.name) : null,
-            notes: row.reference,
+            payeeId:
+              row.payeeId ??
+              (row.payeeName ? payeeNamed.get(row.payeeName) : null),
+            categoryId: row.categoryId,
+            notes: row.notes,
             importedRow: row.importedRow,
             importId: row.importId,
           })),
         )
         .onConflictDoNothing()
         .returning({ id: transactions.id });
+      const ids = new Set(inserted.map(({ id }) => id));
+      await addCounterparts(
+        tx,
+        userId,
+        fresh.flatMap((row) =>
+          row.transferTo && ids.has(row.id)
+            ? [{ ...row, otherAccountId: row.transferTo.id }]
+            : [],
+        ),
+      );
+      return ids.size;
     });
-    return { added: added.length, skipped: rows.length - added.length };
-  }
-
-  private async checkAccount(userId: string, id: string): Promise<void> {
-    const [row] = await db
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(and(eq(accounts.userId, userId), eq(accounts.id, id)));
-    found(row, "Account not found");
+    return { added, skipped: rows.length - added, conflicts };
   }
 }
 
@@ -115,6 +181,7 @@ function readRows(file: string) {
     try {
       return {
         ...format.read(importedRow),
+        line,
         importedRow,
         importId: `${hash}-${occurrence}`,
       };

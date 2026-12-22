@@ -7,6 +7,7 @@ import {
   index,
   integer,
   json,
+  jsonb,
   pgSchema,
   text,
   timestamp,
@@ -16,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "../auth/auth.schema.ts";
 import { accountTypes } from "./accounts/account.contract.ts";
+import type { RuleConditions } from "./rules/rule.contract.ts";
 
 // The finance domain's tables live in their own Postgres schema. Every table belongs to a user,
 // and services filter every query by it.
@@ -167,5 +169,49 @@ export const transactions = finance.table(
       table.accountId,
       table.importId,
     ),
+  ],
+);
+
+// Sets fields on imported transactions that match its conditions; see RuleService. Deleting a
+// payee, category or account a rule refers to deletes the rule.
+export const rules = finance.table(
+  "rule",
+  {
+    ...owned(),
+    // The conditions on the imported row's fields; the payee one has its own column.
+    conditions: jsonb("conditions")
+      .$type<Omit<RuleConditions, "payeeId">>()
+      .notNull(),
+    // A condition: the payee the earlier rules set.
+    ifPayeeId: uuid("if_payee_id"),
+    // The actions.
+    payeeId: uuid("payee_id"),
+    categoryId: uuid("category_id"),
+    transferAccountId: uuid("transfer_account_id"),
+    notes: text("notes"),
+    appendNotes: boolean("append_notes").notNull().default(false),
+  },
+  (table) => [
+    index("rule_user_id_idx").on(table.userId),
+    foreignKey({
+      name: "rule_if_payee_fk",
+      columns: [table.userId, table.ifPayeeId],
+      foreignColumns: [payees.userId, payees.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rule_payee_fk",
+      columns: [table.userId, table.payeeId],
+      foreignColumns: [payees.userId, payees.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rule_category_fk",
+      columns: [table.userId, table.categoryId],
+      foreignColumns: [categories.userId, categories.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rule_transfer_account_fk",
+      columns: [table.userId, table.transferAccountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }).onDelete("cascade"),
   ],
 );

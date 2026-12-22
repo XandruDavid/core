@@ -6,6 +6,7 @@ import { CategoryTools } from "./categories/category.tools.ts";
 import { CategoryGroupTools } from "./categories/category-group.tools.ts";
 import { ImportTools } from "./imports/import.tools.ts";
 import { PayeeTools } from "./payees/payee.tools.ts";
+import { RuleTools } from "./rules/rule.tools.ts";
 import { TransactionTools } from "./transactions/transaction.tools.ts";
 
 // The finance domain's MCP tools, registered by McpService.
@@ -19,9 +20,18 @@ export class FinanceTools implements McpTools {
     categories: CategoryTools,
     payees: PayeeTools,
     transactions: TransactionTools,
+    rules: RuleTools,
     imports: ImportTools,
   ) {
-    this.tools = [accounts, groups, categories, payees, transactions, imports];
+    this.tools = [
+      accounts,
+      groups,
+      categories,
+      payees,
+      transactions,
+      rules,
+      imports,
+    ];
   }
 
   register(server: McpServer, userId: string): void {
