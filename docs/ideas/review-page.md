@@ -12,8 +12,10 @@ Things that land there:
 - Uncategorised transactions (no rule matched, nobody categorised them).
 - Large payments that nobody has reviewed or confirmed yet, even if a rule categorised them.
 - New payees: partner names or IBANs seen for the first time.
-- Conflicting rules: on import, matching rules set the same field to different values, so the
-  field is left empty. Expected to happen often; an agent over MCP usually resolves it.
+- Conflicting rules: matching rules set the same field to different values, so it stays as if
+  no rule set it. Imports and `apply_rules` report them today but don't store them, so the page
+  needs a way to find them again (re-running the rules in dry-run mode would do). Expected to
+  happen often; an agent over MCP usually resolves it.
 - More to come ("a bit of everything").
 
 ## AI help
