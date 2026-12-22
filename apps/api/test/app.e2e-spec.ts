@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { AppModule } from "../src/app.module.ts";
 import { user } from "../src/auth/auth.schema.ts";
 import { db } from "../src/database/database.ts";
+import { UploadService } from "../src/uploads/upload.service.ts";
 
 describe("AppModule (e2e)", () => {
   let app: INestApplication<App>;
@@ -71,5 +72,53 @@ describe("Finance accounts (e2e)", () => {
     expect(created).toMatchObject({ name: "N26", onBudget: true });
 
     await agent.get("/finance/accounts").expect(200, [created]);
+  });
+});
+
+describe("Uploads (e2e)", () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    // As in main.ts: the auth module's parsers are the only ones.
+    app = module.createNestApplication({ bodyParser: false });
+    await app.init();
+  });
+
+  afterAll(() => app.close());
+
+  it("takes one file per link, for the user who asked for it", async () => {
+    const uploads = app.get(UploadService, { strict: false });
+    const { uploadId, url } = uploads.create("alice");
+    const path = new URL(url).pathname;
+    // Bigger than one chunk, with characters of several bytes that chunks can cut through.
+    const file = "Café Größe €\n".repeat(20_000);
+    const server = app.getHttpServer();
+
+    expect(() => uploads.read("alice", uploadId)).toThrow("hasn't been sent");
+    await request(server)
+      .put(path)
+      .set("Content-Type", "application/x-www-form-urlencoded")
+      .send("a=b")
+      .expect(415);
+    await request(server)
+      .put(path)
+      .set("Content-Type", "text/csv")
+      .send(file)
+      .expect(200);
+    expect(uploads.read("alice", uploadId)).toBe(file);
+    expect(() => uploads.read("bob", uploadId)).toThrow("not found");
+
+    await request(server).put(path).send("again").expect(409);
+    await request(server).put("/uploads/unknown").send("x").expect(404);
+
+    const big = new URL(uploads.create("alice").url).pathname;
+    await request(server)
+      .put(big)
+      .set("Content-Type", "text/csv")
+      .send("x".repeat(5 * 1024 * 1024 + 1))
+      .expect(413);
   });
 });

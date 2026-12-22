@@ -19,7 +19,9 @@ reports) is computed from the list.
 
 ## Import
 
-One service behind the web file drop and the `import_transactions` MCP tool, with a `dryRun`.
+One service behind the web file drop and the `import_transactions` MCP tool, with a `dryRun`. An
+agent sends the file to a one-time link from `create_import_upload` instead of writing it out as an
+argument. MCP's own file transfer needs the connector to be in Claude's public directory.
 
 1. The headers identify the bank's format, which reads each row as date, amount, name, IBAN,
    reference and type.

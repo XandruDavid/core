@@ -1,6 +1,7 @@
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 import { useTestUsers } from "../../test/test-users.ts";
+import { UploadService } from "../uploads/upload.service.ts";
 import { McpModule } from "./mcp.module.ts";
 import { McpService } from "./mcp.service.ts";
 
@@ -50,6 +51,7 @@ async function connect() {
     return reply.parse(JSON.parse(body.replace(/^[^{]*data: /s, ""))).result;
   };
   return {
+    uploads: module.get(UploadService, { strict: false }),
     request,
     tools: async () =>
       ((await send("tools/list", {})).tools ?? []).map(({ name }) => name),
@@ -83,6 +85,7 @@ describe("McpService", () => {
       "add_categories",
       "add_transactions",
       "create_account",
+      "create_import_upload",
       "delete_account",
       "delete_category",
       "delete_category_group",
@@ -121,7 +124,7 @@ describe("McpService", () => {
   });
 
   it("takes a new user from a bank export to reviewed transactions", async () => {
-    const { call } = await connect();
+    const { call, uploads } = await connect();
     const header = `Booking Date,Value Date,Partner Name,Partner Iban,Type,Payment Reference,Account Name,Amount (EUR),Original Amount,Original Currency,Exchange Rate`;
     const row = (date: string, amount: string) =>
       `${date},${date},APPLE.COM/BILL,,Presentment,,Main Account,${amount},,,`;
@@ -139,12 +142,19 @@ describe("McpService", () => {
     );
     const categoryId = groups[0]?.categories[0]?.id;
     const months = [row("2026-10-01", "-10.99"), row("2026-11-01", "-10.99")];
-    const importFile = (rows: string[]) =>
-      call(
+    const importFile = async (rows: string[]) => {
+      const { uploadId } = await call(
+        "create_import_upload",
+        {},
+        z.object({ uploadId: z.string() }),
+      );
+      uploads.receive(uploadId, file(...rows));
+      return call(
         "import_transactions",
-        { accountId, file: file(...rows) },
+        { accountId, uploadId },
         z.object({ added: z.number() }),
       );
+    };
     expect(await importFile(months)).toEqual({ added: 2 });
 
     const first = await call("get_transactions_to_review", {}, review);
