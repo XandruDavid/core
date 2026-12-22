@@ -1,0 +1,26 @@
+import { cents, type ImportFormat, isoDate } from "./import-format.ts";
+
+// N26's CSV export. Foreign-currency card payments also carry the original amount, currency and
+// rate; those stay in the imported row, and the EUR amount is the transaction's.
+export const n26: ImportFormat = {
+  headers: [
+    "Booking Date",
+    "Value Date",
+    "Partner Name",
+    "Partner Iban",
+    "Type",
+    "Payment Reference",
+    "Account Name",
+    "Amount (EUR)",
+    "Original Amount",
+    "Original Currency",
+    "Exchange Rate",
+  ],
+  map: (row) => ({
+    // When the money moved; card payments often book a day later.
+    date: isoDate(row["Value Date"] ?? ""),
+    amount: cents(row["Amount (EUR)"] ?? ""),
+    payee: row["Partner Name"] || null,
+    notes: row["Payment Reference"] || null,
+  }),
+};

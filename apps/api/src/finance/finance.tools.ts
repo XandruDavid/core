@@ -4,6 +4,7 @@ import type { McpTools } from "../mcp/mcp-tools.ts";
 import { AccountTools } from "./accounts/account.tools.ts";
 import { CategoryTools } from "./categories/category.tools.ts";
 import { CategoryGroupTools } from "./categories/category-group.tools.ts";
+import { ImportTools } from "./imports/import.tools.ts";
 import { PayeeTools } from "./payees/payee.tools.ts";
 import { TransactionTools } from "./transactions/transaction.tools.ts";
 
@@ -18,8 +19,9 @@ export class FinanceTools implements McpTools {
     categories: CategoryTools,
     payees: PayeeTools,
     transactions: TransactionTools,
+    imports: ImportTools,
   ) {
-    this.tools = [accounts, groups, categories, payees, transactions];
+    this.tools = [accounts, groups, categories, payees, transactions, imports];
   }
 
   register(server: McpServer, userId: string): void {

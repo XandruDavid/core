@@ -12,6 +12,8 @@ import { WellKnownController } from "./well-known.controller.ts";
       auth,
       // CORS for every route, auth included, comes from enableCors in main.ts.
       disableTrustedOriginsCors: true,
+      // Express's 100kb default is too small for a bank export sent as JSON (a year of N26 is ~80kb).
+      bodyParser: { json: { limit: "5mb" } },
     }),
   ],
   controllers: [MeController, WellKnownController],

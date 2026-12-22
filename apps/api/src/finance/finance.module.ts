@@ -9,6 +9,9 @@ import { CategoryGroupController } from "./categories/category-group.controller.
 import { CategoryGroupService } from "./categories/category-group.service.ts";
 import { CategoryGroupTools } from "./categories/category-group.tools.ts";
 import { FinanceTools } from "./finance.tools.ts";
+import { ImportController } from "./imports/import.controller.ts";
+import { ImportService } from "./imports/import.service.ts";
+import { ImportTools } from "./imports/import.tools.ts";
 import { PayeeController } from "./payees/payee.controller.ts";
 import { PayeeService } from "./payees/payee.service.ts";
 import { PayeeTools } from "./payees/payee.tools.ts";
@@ -23,6 +26,7 @@ import { TransactionTools } from "./transactions/transaction.tools.ts";
     CategoryController,
     PayeeController,
     TransactionController,
+    ImportController,
   ],
   providers: [
     AccountService,
@@ -35,6 +39,8 @@ import { TransactionTools } from "./transactions/transaction.tools.ts";
     PayeeTools,
     TransactionService,
     TransactionTools,
+    ImportService,
+    ImportTools,
     FinanceTools,
   ],
   exports: [FinanceTools],
