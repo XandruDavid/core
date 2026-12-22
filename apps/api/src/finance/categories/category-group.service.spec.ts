@@ -13,12 +13,13 @@ describe("CategoryGroupService", () => {
     expect(created).toEqual({
       id: expect.any(String),
       name: "Housing",
-      isIncome: false,
-      position: 0,
+      kind: "spending",
     });
 
-    const updated = await groups.update(alice, created.id, { position: 2 });
-    expect(updated.position).toBe(2);
+    const updated = await groups.update(alice, created.id, {
+      kind: "transfer",
+    });
+    expect(updated.kind).toBe("transfer");
 
     await groups.remove(alice, created.id);
     await expect(groups.get(alice, created.id)).rejects.toThrow(
@@ -26,25 +27,11 @@ describe("CategoryGroupService", () => {
     );
   });
 
-  it("lists groups by position, then name", async () => {
-    const b = await groups.create(alice, { name: "B", position: 1 });
-    const a = await groups.create(alice, { name: "A", position: 1 });
-    const first = await groups.create(alice, { name: "Z", position: 0 });
-    const ids = (await groups.list(alice)).map((group) => group.id);
-    expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(a.id));
-    expect(ids.indexOf(a.id)).toBeLessThan(ids.indexOf(b.id));
-  });
-
-  it("refuses a duplicate name and a second income group", async () => {
+  it("refuses a duplicate name", async () => {
     await groups.create(alice, { name: "Food" });
     await expect(groups.create(alice, { name: "Food" })).rejects.toThrow(
       ConflictException,
     );
-
-    await groups.create(alice, { name: "Income", isIncome: true });
-    await expect(
-      groups.create(alice, { name: "Other income", isIncome: true }),
-    ).rejects.toThrow(ConflictException);
   });
 
   it("only deletes an empty group", async () => {

@@ -3,13 +3,19 @@ import { z } from "zod";
 // The transaction API's shapes, shared by the REST controller and the MCP tools.
 
 const cents = z.int().describe("In cents; negative for money going out");
+const payee = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe("Who the money went to or came from");
 const notes = z.string().trim().max(1000);
 
 // A part of a split transaction. It shares the transaction's account and date.
 export const split = z.object({
   id: z.uuid(),
   amount: z.int(),
-  payeeId: z.uuid().nullable(),
+  payee: z.string().nullable(),
   categoryId: z.uuid().nullable(),
   notes: z.string().nullable(),
 });
@@ -19,18 +25,10 @@ export const transaction = z.object({
   id: z.uuid(),
   accountId: z.uuid(),
   date: z.iso.date(),
-  amount: z.int().describe("In cents; negative for money going out"),
-  payeeId: z.uuid().nullable(),
+  amount: cents,
+  payee: z.string().nullable(),
   categoryId: z.uuid().nullable(),
   notes: z.string().nullable(),
-  transferId: z
-    .uuid()
-    .nullable()
-    .describe("For a transfer: the other side, in the other account"),
-  transferAccountId: z
-    .uuid()
-    .nullable()
-    .describe("For a transfer: the other account"),
   splits: z
     .array(split)
     .describe("For a split transaction: its parts, which carry the categories"),
@@ -43,10 +41,10 @@ export const transaction = z.object({
 });
 export type Transaction = z.infer<typeof transaction>;
 
-const splitInput = z.object({
+export const splitInput = z.object({
   id: z.uuid().optional(),
   amount: cents,
-  payeeId: z.uuid().nullish(),
+  payee: payee.nullish(),
   categoryId: z.uuid().nullish(),
   notes: notes.nullish(),
 });
@@ -58,18 +56,9 @@ export const createTransactionInput = z.object({
   accountId: z.uuid(),
   date: z.iso.date(),
   amount: cents,
-  payeeId: z.uuid().nullish(),
-  categoryId: z
-    .uuid()
-    .nullish()
-    .describe("Only for transactions in on-budget accounts"),
+  payee: payee.nullish(),
+  categoryId: z.uuid().nullish(),
   notes: notes.nullish(),
-  transferAccountId: z
-    .uuid()
-    .optional()
-    .describe(
-      "Makes this a transfer to that account, which gets the opposite amount. A transfer has no payee or splits, and a category only when it leaves the budget (from an on-budget to an off-budget account).",
-    ),
   splits: z
     .array(splitInput)
     .min(2)
@@ -81,13 +70,7 @@ export const createTransactionInput = z.object({
 export type CreateTransactionInput = z.infer<typeof createTransactionInput>;
 
 export const updateTransactionInput = createTransactionInput
-  .pick({
-    date: true,
-    amount: true,
-    payeeId: true,
-    categoryId: true,
-    notes: true,
-  })
+  .omit({ id: true, accountId: true })
   .extend({
     splits: z
       .array(splitInput)
@@ -97,11 +80,3 @@ export const updateTransactionInput = createTransactionInput
   })
   .partial();
 export type UpdateTransactionInput = z.infer<typeof updateTransactionInput>;
-
-export const listTransactionsQuery = z.object({
-  accountId: z.uuid().optional(),
-  from: z.iso.date().optional().describe("First date to include"),
-  to: z.iso.date().optional().describe("Last date to include"),
-  limit: z.coerce.number().int().min(1).max(1000).optional(),
-});
-export type ListTransactionsQuery = z.infer<typeof listTransactionsQuery>;

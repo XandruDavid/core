@@ -2,11 +2,9 @@ import type { ChartPoint } from "@tanstack/charts";
 import { useLiveQuery } from "@tanstack/react-db";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { accounts } from "./accounts.collection.ts";
 import type { BalancePoint } from "./balance-detail.ts";
 import { netWorth } from "./balance-history.ts";
 import { categories } from "./categories.collection.ts";
-import { payees } from "./payees.collection.ts";
 
 const money = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -39,23 +37,9 @@ const gap = 4;
 // The date label's height above the plot's top; the cards start below it.
 const dateHeight = 22;
 
-function useNames() {
-  const { data: accountRows } = useLiveQuery((q) =>
-    q.from({ account: accounts }),
-  );
-  const { data: payeeRows } = useLiveQuery((q) => q.from({ payee: payees }));
-  const { data: categoryRows } = useLiveQuery((q) =>
-    q.from({ category: categories }),
-  );
-  return useMemo(() => {
-    const names = (rows: readonly { id: string; name: string }[]) =>
-      new Map(rows.map((row) => [row.id, row.name]));
-    return {
-      accounts: names(accountRows),
-      payees: names(payeeRows),
-      categories: names(categoryRows),
-    };
-  }, [accountRows, payeeRows, categoryRows]);
+function useCategoryNames() {
+  const { data } = useLiveQuery((q) => q.from({ category: categories }));
+  return useMemo(() => new Map(data.map(({ id, name }) => [id, name])), [data]);
 }
 
 // One card per focused line, beside its point: the line's balance and, at the transaction level,
@@ -71,7 +55,7 @@ export function BalanceCards({
   plotHeight: number;
   colors: ReadonlyMap<string, string>;
 }) {
-  const names = useNames();
+  const categoryNames = useCategoryNames();
   const cards = useRef<(HTMLDivElement | null)[]>([]);
   const sorted = useMemo(() => [...points].sort((a, b) => a.y - b.y), [points]);
 
@@ -102,22 +86,9 @@ export function BalanceCards({
     });
   }, [sorted, plotHeight]);
 
-  const describe = (transaction: Transaction) => {
-    if (transaction.transferAccountId) {
-      const other =
-        names.accounts.get(transaction.transferAccountId) ?? "another account";
-      return transaction.amount < 0
-        ? `Transfer to ${other}`
-        : `Transfer from ${other}`;
-    }
-    const payee = transaction.payeeId
-      ? names.payees.get(transaction.payeeId)
-      : null;
-    const category = transaction.categoryId
-      ? names.categories.get(transaction.categoryId)
-      : transaction.splits.length > 0
-        ? "Split"
-        : null;
+  const describe = ({ payee, categoryId, splits }: Transaction) => {
+    const category =
+      splits.length > 0 ? "Split" : categoryNames.get(categoryId ?? "");
     return [payee, category].filter(Boolean).join(" · ") || "Transaction";
   };
 

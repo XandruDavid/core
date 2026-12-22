@@ -19,7 +19,8 @@ export class CategoryGroupTools implements McpTools {
     server.registerTool(
       "list_category_groups",
       {
-        description: "Lists the user's category groups, in display order.",
+        description:
+          "Lists the user's category groups and what kind of categories each holds.",
         outputSchema: z.object({ groups: z.array(categoryGroup) }),
         annotations: { readOnlyHint: true },
         scopeChallenge: requireScopes("finance:read"),
@@ -31,7 +32,7 @@ export class CategoryGroupTools implements McpTools {
       "create_category_group",
       {
         description:
-          "Creates a category group. Mark it as income to hold income categories; a user has one income group at most.",
+          "Creates a category group for spending (the default), income or transfer categories.",
         inputSchema: createCategoryGroupInput,
         outputSchema: categoryGroup,
         scopeChallenge: requireScopes("finance:write"),
@@ -43,7 +44,7 @@ export class CategoryGroupTools implements McpTools {
       "update_category_group",
       {
         description:
-          "Renames a category group, changes whether it holds income, or moves it in the display order.",
+          "Renames a category group or changes what kind of categories it holds.",
         inputSchema: updateCategoryGroupInput.extend(categoryGroupId.shape),
         outputSchema: categoryGroup,
         annotations: { idempotentHint: true },

@@ -44,23 +44,11 @@ export class AccountService {
     return this.get(userId, found(row, notFound).id);
   }
 
-  // Whether an account counts towards the budget is fixed once it has transactions, since their
-  // categories depend on it.
   async update(
     userId: string,
     id: string,
     input: UpdateAccountInput,
   ): Promise<Account> {
-    const current = await this.get(userId, id);
-    if (
-      input.onBudget !== undefined &&
-      input.onBudget !== current.onBudget &&
-      (await this.hasTransactions(userId, id))
-    ) {
-      throw new ConflictException(
-        "An account with transactions can't move on or off budget",
-      );
-    }
     if (Object.keys(input).length > 0) {
       await db
         .update(accounts)

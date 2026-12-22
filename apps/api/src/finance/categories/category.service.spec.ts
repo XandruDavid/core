@@ -20,7 +20,6 @@ describe("CategoryService", () => {
       id: expect.any(String),
       groupId: food.id,
       name: "Restaurants",
-      position: 0,
     });
 
     const moved = await categories.update(alice, created.id, {

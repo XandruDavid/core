@@ -33,8 +33,8 @@ export function ImportForm() {
   const preview = useMutation({ mutationFn: importFile });
   const run = useMutation({
     mutationFn: importFile,
-    // Imports add transactions and payees; refetching the finance collections shows them.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["finance"] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["finance", "transactions"] }),
   });
 
   async function choose(chosen: File | undefined) {
@@ -101,7 +101,6 @@ export function ImportForm() {
             {file.name}: {plural(preview.data.added, "new transaction")},{" "}
             {plural(preview.data.skipped, "row")} imported before.
           </p>
-          <Conflicts result={preview.data} />
           <button
             type="button"
             disabled={preview.data.added === 0 || run.isPending}
@@ -126,25 +125,5 @@ export function ImportForm() {
         </p>
       )}
     </section>
-  );
-}
-
-function Conflicts({ result }: { result: ImportResult }) {
-  if (result.conflicts.length === 0) return null;
-  return (
-    <details>
-      <summary>
-        Rules disagree on {plural(result.conflicts.length, "field")}; those stay
-        as if no rule set them.
-      </summary>
-      <ul>
-        {result.conflicts.map((conflict) => (
-          <li key={`${String(conflict.line)}-${conflict.field}`}>
-            Line {conflict.line}: {conflict.field} (
-            {plural(conflict.ruleIds.length, "rule")})
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

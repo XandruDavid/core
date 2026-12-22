@@ -20,7 +20,7 @@ export class CategoryTools implements McpTools {
       "list_categories",
       {
         description:
-          "Lists the user's categories, in display order. Each belongs to a category group.",
+          "Lists the user's categories. Each belongs to a category group.",
         outputSchema: z.object({ categories: z.array(category) }),
         annotations: { readOnlyHint: true },
         scopeChallenge: requireScopes("finance:read"),
@@ -43,8 +43,7 @@ export class CategoryTools implements McpTools {
     server.registerTool(
       "update_category",
       {
-        description:
-          "Renames a category, moves it to another group, or changes its display order.",
+        description: "Renames a category or moves it to another group.",
         inputSchema: updateCategoryInput.extend(categoryId.shape),
         outputSchema: category,
         annotations: { idempotentHint: true },

@@ -4,16 +4,12 @@ import { z } from "zod";
 import { type McpTools, toolResult } from "../../mcp/mcp-tools.ts";
 import {
   createTransactionInput,
-  listTransactionsQuery,
   transaction,
   updateTransactionInput,
 } from "./transaction.contract.ts";
 import { TransactionService } from "./transaction.service.ts";
 
 const transactionId = z.object({ id: z.uuid() });
-
-// Lists stay small enough for a model's context unless the caller asks for more.
-const defaultLimit = 100;
 
 @Injectable()
 export class TransactionTools implements McpTools {
@@ -23,26 +19,21 @@ export class TransactionTools implements McpTools {
     server.registerTool(
       "list_transactions",
       {
-        description: `Lists the user's transactions, newest first, optionally for one account and a date range. Returns ${defaultLimit} unless a limit is given. Amounts are in cents, negative for money going out.`,
-        inputSchema: listTransactionsQuery,
+        description:
+          "Lists the user's transactions, newest first. Amounts are in cents, negative for money going out.",
         outputSchema: z.object({ transactions: z.array(transaction) }),
         annotations: { readOnlyHint: true },
         scopeChallenge: requireScopes("finance:read"),
       },
-      async (query) =>
-        toolResult({
-          transactions: await this.transactions.list(userId, {
-            ...query,
-            limit: query.limit ?? defaultLimit,
-          }),
-        }),
+      async () =>
+        toolResult({ transactions: await this.transactions.list(userId) }),
     );
 
     server.registerTool(
       "create_transaction",
       {
         description:
-          "Records a transaction in an account: a payment or income, a transfer between two accounts, or a payment split across categories. Amounts are in cents, negative for money going out.",
+          "Records a transaction in an account: a payment or income, or a payment split across categories. A transfer is one transaction in each account, both with a transfer category. Amounts are in cents, negative for money going out.",
         inputSchema: createTransactionInput,
         outputSchema: transaction,
         scopeChallenge: requireScopes("finance:write"),
@@ -55,7 +46,7 @@ export class TransactionTools implements McpTools {
       "update_transaction",
       {
         description:
-          "Changes a transaction's date, amount, payee, category, notes or split parts. Changing one side of a transfer changes both.",
+          "Changes a transaction's date, amount, payee, category, notes or split parts.",
         inputSchema: updateTransactionInput.extend(transactionId.shape),
         outputSchema: transaction,
         annotations: { idempotentHint: true },
@@ -68,15 +59,14 @@ export class TransactionTools implements McpTools {
     server.registerTool(
       "delete_transaction",
       {
-        description:
-          "Deletes a transaction. Deleting one side of a transfer deletes both; deleting a split deletes its parts.",
+        description: "Deletes a transaction, with its parts if it's split.",
         inputSchema: transactionId,
         outputSchema: transactionId,
         annotations: { destructiveHint: true },
         scopeChallenge: requireScopes("finance:write"),
       },
       async ({ id }) => {
-        await this.transactions.remove(userId, id);
+        await this.transactions.remove(userId, [id]);
         return toolResult({ id });
       },
     );

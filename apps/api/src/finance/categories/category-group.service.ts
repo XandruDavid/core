@@ -13,14 +13,12 @@ import type {
 const columns = {
   id: categoryGroups.id,
   name: categoryGroups.name,
-  isIncome: categoryGroups.isIncome,
-  position: categoryGroups.position,
+  kind: categoryGroups.kind,
 };
 
 const notFound = "Category group not found";
 const conflict = constraintErrors({
   category_group_user_id_name_key: "A category group with this name exists",
-  category_group_income_key: "There is already an income group",
 });
 
 // Every method takes the acting user's id first and only sees that user's groups.
@@ -31,7 +29,7 @@ export class CategoryGroupService {
       .select(columns)
       .from(categoryGroups)
       .where(eq(categoryGroups.userId, userId))
-      .orderBy(asc(categoryGroups.position), asc(categoryGroups.name));
+      .orderBy(asc(categoryGroups.kind), asc(categoryGroups.name));
   }
 
   async get(userId: string, id: string): Promise<CategoryGroup> {

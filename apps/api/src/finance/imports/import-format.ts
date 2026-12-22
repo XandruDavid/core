@@ -5,7 +5,7 @@ export interface ImportFormat {
   read(row: Record<string, string>): ImportedFields;
 }
 
-// What the importer and rules know about a row, whichever bank it came from. Text fields are as
+// What the app knows about a row, whichever bank it came from. Text fields are as
 // the bank gives them, null when empty.
 export interface ImportedFields {
   date: string;

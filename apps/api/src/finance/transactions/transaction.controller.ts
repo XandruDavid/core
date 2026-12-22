@@ -7,15 +7,12 @@ import {
   Param,
   Patch,
   Post,
-  Query,
 } from "@nestjs/common";
 import { z } from "zod";
 import { UserId } from "../../auth/user-id.decorator.ts";
 import {
   createTransactionInput,
   type CreateTransactionInput,
-  listTransactionsQuery,
-  type ListTransactionsQuery,
   type Transaction,
   updateTransactionInput,
   type UpdateTransactionInput,
@@ -29,11 +26,8 @@ export class TransactionController {
   constructor(private readonly transactions: TransactionService) {}
 
   @Get()
-  list(
-    @UserId() userId: string,
-    @Query({ schema: listTransactionsQuery }) query: ListTransactionsQuery,
-  ): Promise<Transaction[]> {
-    return this.transactions.list(userId, query);
+  list(@UserId() userId: string): Promise<Transaction[]> {
+    return this.transactions.list(userId);
   }
 
   @Get(":id")
@@ -67,6 +61,6 @@ export class TransactionController {
     @UserId() userId: string,
     @Param("id", { schema: id }) transactionId: string,
   ): Promise<void> {
-    return this.transactions.remove(userId, transactionId);
+    return this.transactions.remove(userId, [transactionId]);
   }
 }

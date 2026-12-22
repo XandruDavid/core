@@ -14,7 +14,6 @@ const columns = {
   id: categories.id,
   groupId: categories.groupId,
   name: categories.name,
-  position: categories.position,
 };
 
 const notFound = "Category not found";
@@ -31,7 +30,7 @@ export class CategoryService {
       .select(columns)
       .from(categories)
       .where(eq(categories.userId, userId))
-      .orderBy(asc(categories.position), asc(categories.name));
+      .orderBy(asc(categories.name));
   }
 
   async get(userId: string, id: string): Promise<Category> {

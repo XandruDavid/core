@@ -7,13 +7,11 @@ import { useTestUsers } from "../../../test/test-users.ts";
 import { AccountService } from "../accounts/account.service.ts";
 import { CategoryService } from "../categories/category.service.ts";
 import { CategoryGroupService } from "../categories/category-group.service.ts";
-import { PayeeService } from "../payees/payee.service.ts";
 import { TransactionService } from "./transaction.service.ts";
 
 const accounts = new AccountService();
 const groups = new CategoryGroupService();
 const categories = new CategoryService();
-const payees = new PayeeService();
 const transactions = new TransactionService();
 const [alice, bob] = useTestUsers();
 
@@ -25,14 +23,6 @@ async function setup(userId = alice) {
     name: unique("N26"),
     type: "checking",
   });
-  const savings = await accounts.create(userId, {
-    name: unique("Savings"),
-    type: "savings",
-  });
-  const investment = await accounts.create(userId, {
-    name: unique("Trading 212"),
-    type: "investment",
-  });
   const group = await groups.create(userId, { name: unique("Everyday") });
   const groceries = await categories.create(userId, {
     groupId: group.id,
@@ -42,26 +32,23 @@ async function setup(userId = alice) {
     groupId: group.id,
     name: unique("Household"),
   });
-  const shop = await payees.create(userId, { name: unique("Rewe") });
-  return { checking, savings, investment, groceries, household, shop };
+  return { checking, groceries, household };
 }
 
-// The sum of an account's transactions; split parts aren't listed, so they aren't counted twice.
-const balance = async (userId: string, accountId: string) =>
-  (await transactions.list(userId, { accountId })).reduce(
-    (sum, { amount }) => sum + amount,
-    0,
-  );
+const inAccount = async (accountId: string) =>
+  (await transactions.list(alice)).filter((t) => t.accountId === accountId);
+const balance = async (accountId: string) =>
+  (await inAccount(accountId)).reduce((sum, { amount }) => sum + amount, 0);
 
 describe("TransactionService", () => {
   it("records, changes and deletes a payment, keeping the balance", async () => {
-    const { checking, groceries, shop } = await setup();
+    const { checking, groceries } = await setup();
 
     const created = await transactions.create(alice, {
       accountId: checking.id,
       date: "2026-12-01",
       amount: -4250,
-      payeeId: shop.id,
+      payee: "Rewe",
       categoryId: groceries.id,
       notes: "Weekly shop",
     });
@@ -70,187 +57,82 @@ describe("TransactionService", () => {
       accountId: checking.id,
       date: "2026-12-01",
       amount: -4250,
-      payeeId: shop.id,
+      payee: "Rewe",
       categoryId: groceries.id,
       notes: "Weekly shop",
-      transferId: null,
-      transferAccountId: null,
       splits: [],
       importedRow: null,
     });
-    expect(await balance(alice, checking.id)).toBe(-4250);
+    expect(await balance(checking.id)).toBe(-4250);
 
     const updated = await transactions.update(alice, created.id, {
       amount: -5000,
       categoryId: null,
     });
-    expect(updated).toMatchObject({ amount: -5000, categoryId: null });
-    expect(await balance(alice, checking.id)).toBe(-5000);
+    expect(updated).toMatchObject({
+      amount: -5000,
+      categoryId: null,
+      payee: "Rewe",
+    });
+    expect(await balance(checking.id)).toBe(-5000);
 
-    await transactions.remove(alice, created.id);
+    await transactions.remove(alice, [created.id]);
     await expect(transactions.get(alice, created.id)).rejects.toThrow(
       NotFoundException,
     );
-    expect(await balance(alice, checking.id)).toBe(0);
+    expect(await balance(checking.id)).toBe(0);
   });
 
-  it("lists by account and date range, newest first", async () => {
-    const { checking, savings } = await setup();
-    const record = (accountId: string, date: string) =>
-      transactions.create(alice, { accountId, date, amount: -100 });
-    const early = await record(checking.id, "2026-11-01");
-    const late = await record(checking.id, "2026-12-15");
-    await record(checking.id, "2027-01-02");
-    await record(savings.id, "2026-12-01");
-
-    const listed = await transactions.list(alice, {
-      accountId: checking.id,
-      from: "2026-11-01",
-      to: "2026-12-31",
-    });
-    expect(listed.map((t) => t.id)).toEqual([late.id, early.id]);
-    expect(
-      await transactions.list(alice, { accountId: checking.id, limit: 1 }),
-    ).toHaveLength(1);
+  it("lists newest first", async () => {
+    const { checking } = await setup();
+    const [early, late] = await transactions.createMany(
+      alice,
+      ["2026-11-01", "2026-12-15"].map((date) => ({
+        accountId: checking.id,
+        date,
+        amount: -100,
+      })),
+    );
+    expect((await inAccount(checking.id)).map((t) => t.id)).toEqual([
+      late,
+      early,
+    ]);
   });
 
-  it("keeps categories off off-budget accounts", async () => {
-    const { investment, groceries } = await setup();
+  it("changes and deletes many at once, all or none", async () => {
+    const { checking, groceries, household } = await setup();
+    const base = { accountId: checking.id, date: "2026-12-01", amount: -100 };
+    const [a = "", b = "", c = ""] = await transactions.createMany(alice, [
+      base,
+      base,
+      base,
+    ]);
+
+    await transactions.updateMany(alice, [
+      { ids: [a, b], payee: "Rewe", categoryId: groceries.id },
+      { ids: [c], categoryId: household.id },
+    ]);
+    const decided = [
+      { id: c, payee: null, categoryId: household.id },
+      { id: b, payee: "Rewe", categoryId: groceries.id },
+      { id: a, payee: "Rewe", categoryId: groceries.id },
+    ];
+    expect(await inAccount(checking.id)).toMatchObject(decided);
+
+    const missing = crypto.randomUUID();
     await expect(
-      transactions.create(alice, {
-        accountId: investment.id,
-        date: "2026-12-01",
-        amount: 1000,
-        categoryId: groceries.id,
-      }),
-    ).rejects.toThrow(BadRequestException);
-  });
+      transactions.updateMany(alice, [
+        { ids: [a], payee: "Lidl" },
+        { ids: [b, missing], payee: "Lidl" },
+      ]),
+    ).rejects.toThrow(NotFoundException);
+    await expect(transactions.remove(alice, [a, missing])).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(await inAccount(checking.id)).toMatchObject(decided);
 
-  describe("transfers", () => {
-    it("moves money between accounts, keeping both sides in step", async () => {
-      const { checking, savings } = await setup();
-
-      const sent = await transactions.create(alice, {
-        accountId: checking.id,
-        date: "2026-12-01",
-        amount: -20000,
-        transferAccountId: savings.id,
-      });
-      expect(sent).toMatchObject({
-        transferId: expect.any(String),
-        transferAccountId: savings.id,
-        payeeId: null,
-        categoryId: null,
-      });
-      expect(await balance(alice, checking.id)).toBe(-20000);
-      expect(await balance(alice, savings.id)).toBe(20000);
-
-      const received = await transactions.get(alice, sent.transferId ?? "");
-      expect(received).toMatchObject({
-        accountId: savings.id,
-        amount: 20000,
-        transferId: sent.id,
-        transferAccountId: checking.id,
-      });
-
-      // Changing either side changes both.
-      await transactions.update(alice, received.id, {
-        amount: 15000,
-        date: "2026-12-02",
-      });
-      expect(await transactions.get(alice, sent.id)).toMatchObject({
-        amount: -15000,
-        date: "2026-12-02",
-      });
-
-      // Deleting either side deletes both.
-      await transactions.remove(alice, sent.id);
-      await expect(transactions.get(alice, received.id)).rejects.toThrow(
-        NotFoundException,
-      );
-      expect(await balance(alice, savings.id)).toBe(0);
-    });
-
-    it("only has a category when money leaves the budget", async () => {
-      const { checking, savings, investment, groceries } = await setup();
-      const transfer = (accountId: string, transferAccountId: string) =>
-        transactions.create(alice, {
-          accountId,
-          transferAccountId,
-          date: "2026-12-01",
-          amount: -1000,
-          categoryId: groceries.id,
-        });
-
-      await expect(transfer(checking.id, savings.id)).rejects.toThrow(
-        BadRequestException,
-      );
-      await expect(transfer(investment.id, checking.id)).rejects.toThrow(
-        BadRequestException,
-      );
-      expect((await transfer(checking.id, investment.id)).categoryId).toBe(
-        groceries.id,
-      );
-    });
-
-    it("refuses a payee, splits, or the same account on both sides", async () => {
-      const { checking, savings, shop } = await setup();
-      const base = {
-        accountId: checking.id,
-        date: "2026-12-01",
-        amount: -1000,
-        transferAccountId: savings.id,
-      };
-
-      await expect(
-        transactions.create(alice, { ...base, payeeId: shop.id }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        transactions.create(alice, {
-          ...base,
-          splits: [{ amount: -500 }, { amount: -500 }],
-        }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        transactions.create(alice, { ...base, transferAccountId: checking.id }),
-      ).rejects.toThrow(BadRequestException);
-    });
-    it("turns a payment into a transfer, keeping its category only if it leaves the budget", async () => {
-      const { checking, savings, investment, groceries, shop } = await setup();
-      const payment = (amount: number) =>
-        transactions.create(alice, {
-          accountId: checking.id,
-          date: "2026-12-01",
-          amount,
-          payeeId: shop.id,
-          categoryId: groceries.id,
-          notes: "Monthly",
-        });
-
-      const saved = await payment(-10000);
-      expect(
-        await transactions.makeTransfer(alice, saved.id, savings.id),
-      ).toMatchObject({
-        transferAccountId: savings.id,
-        payeeId: null,
-        categoryId: null,
-        notes: "Monthly",
-      });
-      expect(await balance(alice, savings.id)).toBe(10000);
-
-      const invested = await payment(-35000);
-      expect(
-        await transactions.makeTransfer(alice, invested.id, investment.id),
-      ).toMatchObject({ categoryId: groceries.id, payeeId: null });
-      expect(await balance(alice, investment.id)).toBe(35000);
-
-      await expect(
-        transactions.makeTransfer(alice, invested.id, savings.id),
-      ).rejects.toThrow("already a transfer");
-      await expect(
-        transactions.makeTransfer(alice, (await payment(-1)).id, checking.id),
-      ).rejects.toThrow(BadRequestException);
-    });
+    await transactions.remove(alice, [a, b]);
+    expect(await inAccount(checking.id)).toHaveLength(1);
   });
 
   describe("splits", () => {
@@ -268,23 +150,28 @@ describe("TransactionService", () => {
       });
       expect(created.categoryId).toBeNull();
       expect(created.splits).toEqual([
-        expect.objectContaining({ amount: -2000, categoryId: groceries.id }),
+        {
+          id: expect.any(String),
+          amount: -2000,
+          payee: null,
+          categoryId: groceries.id,
+          notes: null,
+        },
         expect.objectContaining({
           amount: -1000,
           categoryId: household.id,
           notes: "Soap",
         }),
       ]);
-      expect(await balance(alice, checking.id)).toBe(-3000);
-      const listed = await transactions.list(alice, { accountId: checking.id });
-      expect(listed).toEqual([created]);
+      expect(await balance(checking.id)).toBe(-3000);
+      expect(await inAccount(checking.id)).toEqual([created]);
 
       // Parts are changed through their transaction.
-      const [part] = created.splits;
+      const part = created.splits[0]?.id ?? "";
       await expect(
-        transactions.update(alice, part?.id ?? "", { amount: -1 }),
+        transactions.update(alice, part, { amount: -1 }),
       ).rejects.toThrow(BadRequestException);
-      await expect(transactions.remove(alice, part?.id ?? "")).rejects.toThrow(
+      await expect(transactions.remove(alice, [part])).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -303,12 +190,17 @@ describe("TransactionService", () => {
           splits: [{ amount: -2000 }, { amount: -500 }],
         }),
       ).rejects.toThrow(BadRequestException);
+      const splits = [{ amount: -2000 }, { amount: -1000 }];
       await expect(
         transactions.create(alice, {
           ...base,
           categoryId: groceries.id,
-          splits: [{ amount: -2000 }, { amount: -1000 }],
+          splits,
         }),
+      ).rejects.toThrow(BadRequestException);
+      const { id } = await transactions.create(alice, { ...base, splits });
+      await expect(
+        transactions.update(alice, id, { categoryId: groceries.id }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -335,14 +227,13 @@ describe("TransactionService", () => {
       await expect(
         transactions.update(alice, created.id, { amount: -4000 }),
       ).rejects.toThrow(BadRequestException);
-
-      // Parts move with their transaction's date.
-      await transactions.update(alice, created.id, { date: "2026-12-05" });
-      const moved = await transactions.list(alice, {
-        accountId: checking.id,
-        from: "2026-12-05",
-      });
-      expect(moved[0]?.splits).toHaveLength(2);
+      // Other changes leave them alone.
+      expect(
+        await transactions.update(alice, created.id, {
+          date: "2026-12-05",
+          payee: "Rewe",
+        }),
+      ).toEqual({ ...split, date: "2026-12-05", payee: "Rewe" });
 
       // An empty list removes the split.
       const whole = await transactions.update(alice, created.id, {
@@ -352,78 +243,67 @@ describe("TransactionService", () => {
       expect(whole).toMatchObject({ splits: [], categoryId: household.id });
 
       // Deleting a split deletes its parts.
-      const again = await transactions.update(alice, created.id, {
+      await transactions.update(alice, created.id, {
         splits: [{ amount: -1500 }, { amount: -1500 }],
       });
-      await transactions.remove(alice, created.id);
-      expect(
-        await transactions.list(alice, { accountId: checking.id }),
-      ).toEqual([]);
-      expect(again.splits).toHaveLength(2);
+      await transactions.remove(alice, [created.id]);
+      expect(await inAccount(checking.id)).toEqual([]);
     });
   });
 
-  describe("references", () => {
-    it("clears a deleted category or payee from its transactions", async () => {
-      const { checking, groceries, shop } = await setup();
-      const created = await transactions.create(alice, {
-        accountId: checking.id,
-        date: "2026-12-01",
-        amount: -100,
-        payeeId: shop.id,
-        categoryId: groceries.id,
-      });
-
-      await categories.remove(alice, groceries.id);
-      await payees.remove(alice, shop.id);
-      expect(await transactions.get(alice, created.id)).toMatchObject({
-        payeeId: null,
-        categoryId: null,
-      });
+  it("leaves a deleted category's transactions uncategorised", async () => {
+    const { checking, groceries } = await setup();
+    const created = await transactions.create(alice, {
+      accountId: checking.id,
+      date: "2026-12-01",
+      amount: -100,
+      categoryId: groceries.id,
     });
 
-    it("keeps accounts with transactions from being deleted or moving budgets", async () => {
-      const { checking } = await setup();
-      await transactions.create(alice, {
-        accountId: checking.id,
-        date: "2026-12-01",
-        amount: 100,
-      });
+    await categories.remove(alice, groceries.id);
+    expect((await transactions.get(alice, created.id)).categoryId).toBeNull();
+  });
 
-      await expect(accounts.remove(alice, checking.id)).rejects.toThrow(
-        ConflictException,
-      );
-      await expect(
-        accounts.update(alice, checking.id, { onBudget: false }),
-      ).rejects.toThrow(ConflictException);
-      expect(
-        (await accounts.update(alice, checking.id, { closed: true })).closed,
-      ).toBe(true);
+  it("keeps an account with transactions from being deleted, not from changing", async () => {
+    const { checking } = await setup();
+    await transactions.create(alice, {
+      accountId: checking.id,
+      date: "2026-12-01",
+      amount: 100,
     });
+
+    await expect(accounts.remove(alice, checking.id)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(
+      await accounts.update(alice, checking.id, {
+        onBudget: false,
+        closed: true,
+      }),
+    ).toMatchObject({ onBudget: false, closed: true });
   });
 
   it("hides one user's transactions and references from another", async () => {
     const own = await setup(alice);
     const bobs = await setup(bob);
+    const base = { date: "2026-12-01", amount: -100 };
     const created = await transactions.create(alice, {
+      ...base,
       accountId: own.checking.id,
-      date: "2026-12-01",
-      amount: -100,
     });
 
-    expect(await transactions.list(bob, {})).toEqual([]);
+    expect(await transactions.list(bob)).toEqual([]);
     await expect(transactions.get(bob, created.id)).rejects.toThrow(
       NotFoundException,
     );
     await expect(
       transactions.update(bob, created.id, { amount: 1 }),
     ).rejects.toThrow(NotFoundException);
-    await expect(transactions.remove(bob, created.id)).rejects.toThrow(
+    await expect(transactions.remove(bob, [created.id])).rejects.toThrow(
       NotFoundException,
     );
 
-    // Nobody can record in, transfer to, or reference someone else's rows.
-    const base = { date: "2026-12-01", amount: -100 };
+    // Nobody can record in, or reference, someone else's rows.
     await expect(
       transactions.create(bob, { ...base, accountId: own.checking.id }),
     ).rejects.toThrow(NotFoundException);
@@ -431,14 +311,7 @@ describe("TransactionService", () => {
       transactions.create(bob, {
         ...base,
         accountId: bobs.checking.id,
-        transferAccountId: own.savings.id,
-      }),
-    ).rejects.toThrow(NotFoundException);
-    await expect(
-      transactions.create(bob, {
-        ...base,
-        accountId: bobs.checking.id,
-        payeeId: own.shop.id,
+        categoryId: own.groceries.id,
       }),
     ).rejects.toThrow(NotFoundException);
     await expect(

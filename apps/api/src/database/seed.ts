@@ -13,8 +13,8 @@ import { user } from "../auth/auth.schema.ts";
 import { env } from "../env.ts";
 import { AccountService } from "../finance/accounts/account.service.ts";
 import { CategoryService } from "../finance/categories/category.service.ts";
+import type { CategoryGroup } from "../finance/categories/category-group.contract.ts";
 import { CategoryGroupService } from "../finance/categories/category-group.service.ts";
-import { PayeeService } from "../finance/payees/payee.service.ts";
 import type { CreateTransactionInput } from "../finance/transactions/transaction.contract.ts";
 import { TransactionService } from "../finance/transactions/transaction.service.ts";
 import { db } from "./database.ts";
@@ -35,7 +35,6 @@ const {
 const accounts = new AccountService();
 const groups = new CategoryGroupService();
 const categories = new CategoryService();
-const payees = new PayeeService();
 const transactions = new TransactionService();
 
 // Mulberry32: small, fast and seedable.
@@ -63,7 +62,7 @@ const loan = (
   await accounts.create(userId, { name: "Consumer loan", type: "loan" })
 ).id;
 
-const tree = {
+const tree: Record<string, string[]> = {
   Income: ["Salary", "Other income"],
   Housing: ["Rent", "Utilities", "Internet & phone"],
   Food: ["Groceries", "Eating out"],
@@ -71,13 +70,17 @@ const tree = {
   Shopping: ["Clothing", "Household", "Electronics", "Furniture"],
   Health: ["Pharmacy", "Fitness"],
   Leisure: ["Going out", "Hobbies", "Streaming"],
-  Financial: ["Investing", "Loan repayment"],
+  Transfers: ["Investing", "Loan"],
+};
+const kinds: Record<string, CategoryGroup["kind"]> = {
+  Income: "income",
+  Transfers: "transfer",
 };
 const category = new Map<string, string>();
 for (const [name, children] of Object.entries(tree)) {
   const group = await groups.create(userId, {
     name,
-    isIncome: name === "Income",
+    kind: kinds[name] ?? "spending",
   });
   for (const child of children) {
     const { id } = await categories.create(userId, {
@@ -86,15 +89,6 @@ for (const [name, children] of Object.entries(tree)) {
     });
     category.set(child, id);
   }
-}
-const payee = new Map<string, string>();
-async function payeeId(name: string) {
-  let id = payee.get(name);
-  if (!id) {
-    id = (await payees.create(userId, { name })).id;
-    payee.set(name, id);
-  }
-  return id;
 }
 
 // Everyday spending: each category's share of what's left after fixed costs and saving, how many
@@ -193,7 +187,7 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const todayDate = isoDate(today);
 const months = 60;
 
-let created = 0;
+const created: CreateTransactionInput[] = [];
 for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
   const index = months - 1 - monthsAgo;
   const year = years[Math.min(Math.floor(index / 12), years.length - 1)];
@@ -211,13 +205,22 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
       ),
     );
 
-  type Row = Omit<CreateTransactionInput, "payeeId" | "categoryId"> & {
-    payee?: string;
+  type Row = Omit<CreateTransactionInput, "categoryId"> & {
     category?: string;
   };
   const rows: Row[] = [];
   const add = (dayOfMonth: number, amount: number, rest: Partial<Row> = {}) =>
     rows.push({ accountId: n26, date: day(dayOfMonth), amount, ...rest });
+  // A transfer: one transaction in each account.
+  const move = (
+    dayOfMonth: number,
+    amount: number,
+    accountId: string,
+    rest: Partial<Row>,
+  ) => {
+    add(dayOfMonth, -amount, rest);
+    add(dayOfMonth, amount, { ...rest, accountId });
+  };
 
   if (index === 0) {
     add(1, Math.round(between(3800, 4200)) * 100, {
@@ -245,11 +248,7 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
 
   // The furniture a year ago: 1k of our own money and a 5k loan, repaid in 24 monthly payments.
   if (monthsAgo === 12) {
-    add(10, -500000, {
-      accountId: loan,
-      transferAccountId: n26,
-      notes: "Loan payout",
-    });
+    move(10, -500000, loan, { category: "Loan", notes: "Loan payout" });
     add(11, -600000, {
       payee: "XXXLutz",
       category: "Furniture",
@@ -257,11 +256,10 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
     });
   }
   if (monthsAgo < 12) {
-    add(1, -20833, { transferAccountId: loan, category: "Loan repayment" });
+    move(1, 20833, loan, { category: "Loan", notes: "Loan repayment" });
   }
   if (monthsAgo < 21) {
-    add(5, -35000, {
-      transferAccountId: trading,
+    move(5, 35000, trading, {
       category: "Investing",
       notes: "ETF savings plan",
     });
@@ -296,18 +294,16 @@ for (let monthsAgo = months - 1; monthsAgo >= 0; monthsAgo--) {
   }
   rows.push(...everyday);
 
-  for (const { payee: name, category: categoryName, ...row } of rows.toSorted(
-    (a, b) => a.date.localeCompare(b.date),
+  for (const { category: name, ...row } of rows.toSorted((a, b) =>
+    a.date.localeCompare(b.date),
   )) {
     if (row.date > todayDate) continue;
-    await transactions.create(userId, {
-      ...row,
-      payeeId: name && (await payeeId(name)),
-      categoryId: categoryName && category.get(categoryName),
-    });
-    created++;
+    created.push({ ...row, categoryId: name && category.get(name) });
   }
 }
+await transactions.createMany(userId, created);
 
 await db.$client.close();
-console.log(`Seeded ${email} / ${password} with ${created} transactions`);
+console.log(
+  `Seeded ${email} / ${password} with ${created.length} transactions`,
+);

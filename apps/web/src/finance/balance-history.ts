@@ -59,8 +59,7 @@ export function useBalanceLedgers() {
       if (days.at(-1) !== time) days.push(time);
       const ledger = byAccount.get(transaction.accountId);
       if (ledger) add(ledger, transaction, time);
-      // A transfer's two sides cancel out, so net worth leaves them out.
-      if (!transaction.transferAccountId) add(total, transaction, time);
+      add(total, transaction, time);
     }
 
     const now = new Date();
