@@ -14,12 +14,25 @@ export interface SavingsMonth {
   spending: number;
   // Without a category it's either of the two, or both. It's real money, so it counts.
   uncategorised: number;
+  // The same money by direction: what came in and what went out, both positive. An uncategorised
+  // transaction goes by its sign.
+  earned: number;
+  spent: number;
+  // Earned minus spent.
   saved: number;
   // The mean saved over the twelve months ending with this one; null for the first eleven, and
   // for the current month, which isn't over.
   average: number | null;
   current: boolean;
 }
+
+const noTotals = () => ({
+  income: 0,
+  spending: 0,
+  uncategorised: 0,
+  earned: 0,
+  spent: 0,
+});
 
 function monthAfter(month: string) {
   const [year = 0, number = 0] = month.split("-").map(Number);
@@ -44,17 +57,10 @@ export function useMonthlySavings(): SavingsMonth[] {
       categoryRows.map(({ id, groupId }) => [id, groupKinds.get(groupId)]),
     );
 
-    const totals = new Map<
-      string,
-      { income: number; spending: number; uncategorised: number }
-    >();
+    const totals = new Map<string, ReturnType<typeof noTotals>>();
     for (const transaction of rows) {
       const month = transaction.date.slice(0, 7);
-      const total = totals.get(month) ?? {
-        income: 0,
-        spending: 0,
-        uncategorised: 0,
-      };
+      const total = totals.get(month) ?? noTotals();
       totals.set(month, total);
       const { splits } = transaction;
       // A split's parts carry its categories.
@@ -62,7 +68,13 @@ export function useMonthlySavings(): SavingsMonth[] {
         ? splits
         : [transaction]) {
         const kind = kinds.get(categoryId ?? "") ?? "uncategorised";
-        if (kind !== "transfer") total[kind] += amount;
+        if (kind === "transfer") continue;
+        total[kind] += amount;
+        if (kind === "income" || (kind === "uncategorised" && amount > 0)) {
+          total.earned += amount;
+        } else {
+          total.spent -= amount;
+        }
       }
     }
 
@@ -73,12 +85,8 @@ export function useMonthlySavings(): SavingsMonth[] {
     );
     const months: SavingsMonth[] = [];
     for (let month = first; month <= currentMonth; month = monthAfter(month)) {
-      const total = totals.get(month) ?? {
-        income: 0,
-        spending: 0,
-        uncategorised: 0,
-      };
-      const saved = total.income + total.spending + total.uncategorised;
+      const total = totals.get(month) ?? noTotals();
+      const saved = total.earned - total.spent;
       const current = month === currentMonth;
       const year = [...months.slice(-11).map((m) => m.saved), saved];
       months.push({

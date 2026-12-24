@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { formatMoney, formatWholeEuros } from "../format.ts";
+import { EarnedSpentPlot } from "./earned-spent-plot.tsx";
+import { colors } from "./month-chart.tsx";
 import {
   mean,
   type SavingsMonth,
   useMonthlySavings,
 } from "./monthly-savings.ts";
-import { colors, SavingsPlot } from "./savings-plot.tsx";
+import { SavingsPlot } from "./savings-plot.tsx";
 
 // Each range and how many full months it shows before the current one.
 const ranges = [
@@ -14,9 +16,10 @@ const ranges = [
   ["All", Number.POSITIVE_INFINITY],
 ] as const;
 
-// What was saved each month: a bar per month, up for saved and down for overspent, and the
-// average of the last twelve. This component is all the rest of the app uses of this folder; it
-// reads the transactions, categories and category groups collections itself.
+// What was saved each month, drawn two ways: a bar per month with the average of the last twelve,
+// and what was earned and spent with the savings between them. This component is all the rest of
+// the app uses of this folder; it reads the transactions, categories and category groups
+// collections itself.
 export function SavingsChart() {
   const months = useMonthlySavings();
   const [range, setRange] = useState<number>(12);
@@ -38,14 +41,21 @@ export function SavingsChart() {
         <Summary months={shown} />
       </div>
       <SavingsPlot months={shown} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1rem" }}>
-        <LegendItem color={colors.saved}>Saved</LegendItem>
-        <LegendItem color={colors.overspent}>Overspent</LegendItem>
-        <LegendItem color={colors.average} line>
+      <Legend>
+        <LegendItem color={colors.in}>Saved</LegendItem>
+        <LegendItem color={colors.out}>Overspent</LegendItem>
+        <LegendItem color={colors.line} line>
           Average of 12 months
         </LegendItem>
-        <span>Paler: the month so far</span>
-      </div>
+      </Legend>
+      <EarnedSpentPlot months={shown} />
+      <Legend>
+        <LegendItem color={colors.in}>Earned</LegendItem>
+        <LegendItem color={colors.out}>Spent</LegendItem>
+        <LegendItem color={colors.line} line>
+          Saved
+        </LegendItem>
+      </Legend>
     </section>
   );
 }
@@ -61,6 +71,15 @@ function Summary({ months }: { months: readonly SavingsMonth[] }) {
       <strong>{formatWholeEuros(saved)}</strong> saved a month on average
       {income > 0 && `, ${Math.round((saved / income) * 100)}% of income`}
     </span>
+  );
+}
+
+function Legend({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1rem" }}>
+      {children}
+      <span>Paler: the month so far</span>
+    </div>
   );
 }
 
