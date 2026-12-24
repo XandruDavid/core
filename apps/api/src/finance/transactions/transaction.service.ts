@@ -94,6 +94,7 @@ export class TransactionService {
   ): Promise<string[]> {
     const rows = inputs.map(({ splits = [], ...input }) => {
       if (splits.length > 0) checkSplits(input.amount, splits, input);
+      checkNotOwn(input.accountId, [input, ...splits]);
       return { row: { ...input, id: input.id ?? Bun.randomUUIDv7() }, splits };
     });
     if (rows.length === 0) return [];
@@ -146,6 +147,7 @@ export class TransactionService {
           if (rowParts.length > 0) {
             checkSplits(fields.amount ?? row.amount, rowParts, fields);
           }
+          checkNotOwn(row.accountId, [fields, ...(splits ?? [])]);
         }
 
         const set = {
@@ -337,6 +339,19 @@ async function checkToward(
   if (other) {
     throw new BadRequestException(
       `Payments can only go toward a loan or an asset, not "${other.name}"`,
+    );
+  }
+}
+
+// An account's own transaction already counts in its balance; also going toward it would cancel it
+// out.
+function checkNotOwn(
+  accountId: string,
+  payments: readonly { towardAccountId?: string | null | undefined }[],
+): void {
+  if (payments.some(({ towardAccountId }) => towardAccountId === accountId)) {
+    throw new BadRequestException(
+      "A payment can't go toward the account it's in",
     );
   }
 }

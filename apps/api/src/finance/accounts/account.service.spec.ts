@@ -183,6 +183,23 @@ describe("AccountService", () => {
     await expect(pay(bobsLoan.id)).rejects.toThrow(NotFoundException);
   });
 
+  it("refuses a loan's own transaction going toward it", async () => {
+    const loan = await service.create(alice, { name: "Own", type: "loan" });
+    const own = { accountId: loan.id, date: "2026-01-01", amount: 1000 };
+    const toward = { towardAccountId: loan.id };
+    await expect(
+      transactions.create(alice, { ...own, ...toward }),
+    ).rejects.toThrow(BadRequestException);
+    const { id } = await transactions.create(alice, own);
+    await expect(transactions.update(alice, id, toward)).rejects.toThrow(
+      BadRequestException,
+    );
+    const splits = [{ amount: 600, ...toward }, { amount: 400 }];
+    await expect(transactions.update(alice, id, { splits })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
   it("hides one user's accounts from another", async () => {
     const own = await service.create(alice, { name: "Mine", type: "savings" });
 
