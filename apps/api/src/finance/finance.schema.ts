@@ -140,8 +140,8 @@ export const categories = finance.table(
 
 // The flat list everything else is computed from. An account's balance is the sum of its
 // transactions; a loan's or asset's also follows from the payments toward it, its loan terms and
-// its noted balances (see account-changes.shared.ts). A transfer is one transaction per account, each with a transfer category; the two
-// aren't linked.
+// its noted balances (see account-changes.shared.ts). A transfer is one transaction per account,
+// each with a transfer category; the two aren't linked.
 export const transactions = finance.table(
   "transaction",
   {
