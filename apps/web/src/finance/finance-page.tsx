@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AccountBalances } from "./accounts/account-balances.tsx";
 import { BalanceChart } from "./balance-chart/balance-chart.tsx";
 import { ImportForm } from "./imports/import-form.tsx";
+import { SavingsChart } from "./savings-chart/savings-chart.tsx";
 import { transactions } from "./transactions/transactions.collection.ts";
 
 export function FinancePage() {
@@ -29,6 +30,8 @@ export function FinancePage() {
       <h2>Balances over time</h2>
       <BalanceChart />
       <AccountBalances />
+      <h2>Savings per month</h2>
+      <SavingsChart />
       <h2>Import</h2>
       <ImportForm />
     </main>
