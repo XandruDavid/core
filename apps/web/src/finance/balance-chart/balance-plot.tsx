@@ -1,10 +1,10 @@
 import {
   type ChartInteractionController,
   type ChartPoint,
+  type ChartScene,
   defineChart,
   lineY,
 } from "@tanstack/charts";
-import { focusGuideX } from "@tanstack/charts/focus/guide";
 import { motion } from "@tanstack/charts/motion";
 import { Chart } from "@tanstack/charts/react/core";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -24,6 +24,8 @@ import type { BalanceHistory } from "./balance-history.ts";
 import { type BalancePoint, balancePoints } from "./balance-points.ts";
 import { shortest, type View, type ZoomAction } from "./chart-view.ts";
 import { isoDay, type TimeWindow } from "./time-window.ts";
+
+type Scene = ChartScene<BalancePoint, Date, number>;
 
 const height = 360;
 
@@ -75,13 +77,17 @@ export function BalancePlot({
   // Keep it stable: a new one rebuilds the chart.
   onZoom: (action: ZoomAction) => void;
 }) {
-  const wrapper = useRef<HTMLDivElement>(null);
-  const interaction =
-    useRef<ChartInteractionController<BalancePoint, Date, number>>(null);
+  const [scene, setScene] = useState<Scene | null>(null);
+  const rendered = useRef<{
+    interaction: ChartInteractionController<BalancePoint, Date, number>;
+    scene: Scene;
+  }>(null);
+  // The points at the hovered date, and the scene they are in: once the chart moves on, they are
+  // somewhere else.
   const [focus, setFocus] = useState<{
     points: readonly ChartPoint<BalancePoint>[];
-    width: number;
-  }>({ points: [], width: 0 });
+    scene: Scene | null;
+  }>({ points: [], scene: null });
 
   const points = useMemo(
     () => balancePoints(history, [view.previous, view.target]),
@@ -103,21 +109,6 @@ export function BalancePlot({
           key: "key",
           curve,
           strokeWidth: 2,
-        }),
-        // A marker on every line at the hovered date, and a rule.
-        focusGuideX(lines, {
-          id: "focus",
-          x: "date",
-          y: "balance",
-          z: seriesId,
-          key: "key",
-          match: "group",
-          marker: {
-            radius: 4,
-            fill: ({ series }) => series.color,
-            stroke: "white",
-            strokeWidth: 2,
-          },
         }),
       ],
       scales: {
@@ -160,41 +151,58 @@ export function BalancePlot({
     });
   }, [history, points, view.shown, view.live, hidden, onZoom]);
 
-  return (
-    <div
-      ref={wrapper}
-      style={{ position: "relative" }}
-      // Idle hover inspects the date under the pointer; a drag pans instead. The chart clears
-      // datum focus whenever the pointer moves over a control like the zoom surface, so this
-      // listens as the event bubbles past the chart, after that has happened.
-      onPointerMove={(event) => {
-        const controller = interaction.current;
-        if (!controller) return;
-        controller.setControlledFocus(
-          event.buttons === 0
-            ? controller.resolvePointer(event.clientX, event.clientY)
-            : null,
-        );
-      }}
-      onPointerLeave={() => interaction.current?.setControlledFocus(null)}
-    >
+  // Kept between hovers: moving the cards mustn't render the whole chart again.
+  const chart = useMemo(
+    () => (
       <Chart
         definition={definition}
         renderer={renderer}
         height={height}
         ariaLabel="Account balances and net worth over time"
         onRender={(context) => {
-          interaction.current = context.interaction;
+          rendered.current = context;
+          setScene(context.scene);
         }}
+        // The arrow keys move the focus from point to point.
         onFocusGroupChange={(points) =>
-          setFocus({ points, width: wrapper.current?.clientWidth ?? 0 })
+          setFocus({ points, scene: rendered.current?.scene ?? null })
         }
       />
-      <BalanceCards
-        points={focus.points}
-        plotWidth={focus.width}
-        plotHeight={height}
-      />
+    ),
+    [definition],
+  );
+
+  const focusOn = (points: readonly ChartPoint<BalancePoint>[]) =>
+    setFocus((current) =>
+      current.scene === scene && current.points[0]?.key === points[0]?.key
+        ? current
+        : { scene, points },
+    );
+
+  return (
+    <div
+      style={{ position: "relative" }}
+      // Idle hover inspects the date under the pointer; a drag pans instead. This only asks the
+      // chart which points are there: focusing them through it goes over every point it draws,
+      // twice per move, which lags behind the pointer.
+      onPointerMove={({ buttons, clientX, clientY }) => {
+        const pointed =
+          buttons === 0
+            ? rendered.current?.interaction.resolvePointer(clientX, clientY)
+            : null;
+        focusOn(pointed?.points ?? []);
+      }}
+      onPointerLeave={() => focusOn([])}
+    >
+      {chart}
+      {scene && focus.scene === scene && (
+        <BalanceCards
+          points={focus.points}
+          plotWidth={scene.width}
+          plotHeight={height}
+          axisY={scene.chart.y + scene.chart.height}
+        />
+      )}
     </div>
   );
 }

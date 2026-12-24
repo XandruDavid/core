@@ -19,9 +19,10 @@ export interface BalancePoint {
   changes: Ledger["changes"];
 }
 
-// The most points one line may draw in the window it's shown in. A line with ~1,800 points took
-// the chart about 1.5s to update, and one window's detail plus its neighbours' must stay smooth.
-const budget = 300;
+// The most points one line may draw in the window it's shown in: enough for a year of days or eight
+// years of weeks. In Chrome, eleven lines of these take about 0.1s to update; ~1,800 points a line
+// took 1.5s.
+const budget = 450;
 
 // The start of the period after the one containing `time`.
 function nextPeriod(level: Exclude<Level, "transaction">, time: number) {

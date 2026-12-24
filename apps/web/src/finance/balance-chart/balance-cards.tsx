@@ -27,16 +27,20 @@ const gap = 4;
 // The date label's height above the plot's top; the cards start below it.
 const dateHeight = 22;
 
-// One card per focused line, beside its point: the line's balance and, at the transaction level,
-// the day's change and what made it up. Cards that would overlap are pushed apart.
+// A rule at the hovered date, a dot on every line there, and one card per line, beside its point:
+// the line's balance and, at the transaction level, the day's change and what made it up. Cards
+// that would overlap are pushed apart.
 export function BalanceCards({
   points,
   plotWidth,
   plotHeight,
+  axisY,
 }: {
   points: readonly ChartPoint<BalancePoint>[];
   plotWidth: number;
   plotHeight: number;
+  // Where the plot meets the date axis.
+  axisY: number;
 }) {
   const categoryNames = useCategoryNames();
   const cards = useRef<(HTMLDivElement | null)[]>([]);
@@ -158,6 +162,33 @@ export function BalanceCards({
   });
   return (
     <>
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: first.x,
+          height: axisY,
+          borderLeft: "1px dashed #111827",
+          pointerEvents: "none",
+        }}
+      />
+      {sorted.map(({ x, y, datum: { series } }) => (
+        <div
+          key={series.id}
+          style={{
+            position: "absolute",
+            boxSizing: "border-box",
+            top: y - 5,
+            left: x - 5,
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            border: "2px solid white",
+            background: series.color,
+            pointerEvents: "none",
+          }}
+        />
+      ))}
       {date}
       {cardsElements}
     </>
