@@ -48,10 +48,12 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   /* Flat: no shadow or outline on cards. Menus and dialogs keep their larger shadows. */
   --shadow-sm: 0 0 #0000;
-  --ring-color-foreground: transparent;
+  --ring-color-foreground: var(--outline);
 }
 
 :root {
+  color-scheme: light;
+  --outline: transparent;
   --background: oklch(1 0 0);
   --foreground: oklch(0.148 0.004 228.8);
   --card: oklch(1 0 0);
@@ -76,11 +78,11 @@
   --chart-4: oklch(0.378 0.015 216);
   --chart-5: oklch(0.275 0.011 216.9);
   --radius: 0.625rem;
-  /* Money in and money out, and their paler shades for a month that isn't over. */
+  /* Money in and money out, and their faded shades for a month that isn't over. */
   --money-in: #2563eb;
-  --money-in-pale: #93c5fd;
+  --money-in-faded: #93c5fd;
   --money-out: #dc2626;
-  --money-out-pale: #fca5a5;
+  --money-out-faded: #fca5a5;
   /* The accounts' lines. */
   --series-1: #2563eb;
   --series-2: #f97316;
@@ -103,6 +105,9 @@
 }
 
 .dark {
+  color-scheme: dark;
+  /* Shadows hardly show on dark, so menus and dialogs get an outline. */
+  --outline: var(--foreground);
   --background: oklch(0.148 0.004 228.8);
   --foreground: oklch(0.987 0.002 197.1);
   --card: oklch(0.218 0.008 223.9);
@@ -126,6 +131,20 @@
   --chart-3: oklch(0.45 0.017 213.2);
   --chart-4: oklch(0.378 0.015 216);
   --chart-5: oklch(0.275 0.011 216.9);
+  --money-in: #3b82f6;
+  --money-in-faded: #30589c;
+  --money-out: #ef4444;
+  --money-out-faded: #9b3a3a;
+  --series-1: #3b82f6;
+  --series-2: #ea6a12;
+  --series-3: #10a674;
+  --series-4: #8b6cf6;
+  --series-5: #ec4899;
+  --series-6: #0ea5c0;
+  --series-7: #b07a2a;
+  --series-8: #7f8ea3;
+  --series-9: #72ad14;
+  --series-10: #d42f55;
   --sidebar: oklch(0.218 0.008 223.9);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -149,5 +168,8 @@
   }
   table {
     @apply tabular-nums;
+  }
+  [data-slot="card"] {
+    --outline: transparent;
   }
 }

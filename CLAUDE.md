@@ -28,7 +28,7 @@ Write every commit message as a [Conventional Commit](https://www.conventionalco
 - `apps/web/src/components/ui/` is shadcn's code; add to it with `bunx --bun shadcn@latest add <component>` in `apps/web`.
 - To change how shadcn's components look, start with the theme in `apps/web/src/index.css`: it can redefine Tailwind's shadows, outlines and radii as well as the colours. Edit a component's file only when the theme can't do it, since updating it then means merging by hand.
 - The look is flat: no borders or shadows on containers. Only what floats over the page (menus, dialogs, hover cards) has a shadow.
-- Colours, the charts' too, are theme variables, never raw values in components.
+- Colours, the charts' too, are theme variables with a light and a dark value, never raw values in components.
 
 ## Deploys
 

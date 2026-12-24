@@ -19,7 +19,7 @@ const ranges = [
   ["All", Number.POSITIVE_INFINITY],
 ] as const;
 
-const soFar = "Paler: the month so far";
+const soFar = "Faded: the month so far";
 
 // What was saved each month, drawn two ways: a bar per month with the average of the last twelve,
 // and what was earned and spent with the savings between them. This component is all the rest of

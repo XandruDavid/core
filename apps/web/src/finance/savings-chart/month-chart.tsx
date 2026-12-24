@@ -14,7 +14,7 @@ import type { SavingsMonth } from "./monthly-savings.ts";
 
 const height = 300;
 
-// Blue for money in and saved, red for money out and overspent; paler for the current month. Money
+// Blue for money in and saved, red for money out and overspent; faded for the current month. Money
 // out that's kept, as less debt or an asset, only has a red outline.
 export const colors = {
   in: "var(--money-in)",
@@ -23,8 +23,8 @@ export const colors = {
   line: "var(--foreground)",
 };
 export const currentColors = {
-  in: "var(--money-in-pale)",
-  out: "var(--money-out-pale)",
+  in: "var(--money-in-faded)",
+  out: "var(--money-out-faded)",
   kept: "var(--card)",
 };
 
