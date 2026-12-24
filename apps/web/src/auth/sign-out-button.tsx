@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useDbClient } from "@tanstack/react-db";
 import { useNavigate } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button.tsx";
 import { authClient } from "./auth-client.ts";
 
 export function SignOutButton() {
@@ -17,8 +18,8 @@ export function SignOutButton() {
   }
 
   return (
-    <button type="button" onClick={() => void signOut()}>
+    <Button variant="outline" onClick={() => void signOut()}>
       Sign out
-    </button>
+    </Button>
   );
 }

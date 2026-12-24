@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { useRouteContext } from "@tanstack/react-router";
+import { ButtonLink } from "@/components/button-link.tsx";
+import { CardPage } from "@/components/page.tsx";
 import { SignOutButton } from "../auth/sign-out-button.tsx";
 import { healthQuery } from "../health/health-query.ts";
 
@@ -8,8 +10,15 @@ export function HomePage() {
   const health = useQuery(healthQuery);
 
   return (
-    <main>
-      <h1>core</h1>
+    <CardPage
+      title="core"
+      footer={
+        <>
+          <ButtonLink to="/finance">Finance</ButtonLink>
+          <SignOutButton />
+        </>
+      }
+    >
       <p>
         API health:{" "}
         {health.isPending
@@ -18,12 +27,7 @@ export function HomePage() {
             ? `unreachable (${health.error.message})`
             : "ok"}
       </p>
-      <p>
-        <Link to="/finance">Finance</Link>
-      </p>
-      <p>
-        Signed in as: {session.user.name} <SignOutButton />
-      </p>
-    </main>
+      <p>Signed in as: {session.user.name}</p>
+    </CardPage>
   );
 }

@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
+import { CardPage } from "@/components/page.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { FieldError } from "@/components/ui/field.tsx";
 import { authClient } from "./auth-client.ts";
 
 // Plain-language descriptions of the scopes the API offers MCP clients, listed in
@@ -47,30 +50,31 @@ export function ConsentPage() {
 
   const name = client.data?.client_name ?? clientId;
   return (
-    <main>
-      <h1>Allow {name} to access your account?</h1>
-      {client.isError && <p role="alert">{client.error.message}</p>}
+    <CardPage
+      title={`Allow ${name} to access your account?`}
+      footer={
+        <>
+          <Button disabled={pending} onClick={() => void answer(true)}>
+            Allow
+          </Button>
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => void answer(false)}
+          >
+            Deny
+          </Button>
+        </>
+      }
+    >
+      <FieldError>{client.error?.message}</FieldError>
       <p>It will be able to:</p>
-      <ul>
+      <ul className="list-disc pl-5">
         {scopes.map((scope) => (
           <li key={scope}>{scopeDescriptions[scope] ?? scope}</li>
         ))}
       </ul>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => void answer(true)}
-      >
-        Allow
-      </button>{" "}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => void answer(false)}
-      >
-        Deny
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </main>
+      <FieldError>{error}</FieldError>
+    </CardPage>
   );
 }

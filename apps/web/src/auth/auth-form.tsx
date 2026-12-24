@@ -1,6 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ButtonLink } from "@/components/button-link.tsx";
+import { CardPage } from "@/components/page.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field.tsx";
+import { Input } from "@/components/ui/input.tsx";
 import { authClient } from "./auth-client.ts";
 import type { AuthSearch } from "./auth-search.ts";
 import { sessionQuery } from "./session.ts";
@@ -48,57 +58,55 @@ export function AuthForm({
     router.history.push(search.redirect ?? "/");
   }
 
+  const title = mode === "sign-in" ? "Sign in" : "Sign up";
   return (
-    <main>
-      <h1>{mode === "sign-in" ? "Sign in" : "Sign up"}</h1>
+    <CardPage title={title}>
       <form onSubmit={(event) => void submit(event)}>
-        {mode === "sign-up" && (
-          <p>
-            <input
-              name="name"
-              placeholder="Name"
+        <FieldGroup>
+          {mode === "sign-up" && (
+            <Field>
+              <FieldLabel htmlFor="name">Name</FieldLabel>
+              <Input id="name" name="name" required autoComplete="name" />
+            </Field>
+          )}
+          <Field>
+            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <Input
+              id="email"
+              name="email"
+              type="email"
               required
-              autoComplete="name"
+              autoComplete="email"
             />
-          </p>
-        )}
-        <p>
-          <input
-            name="email"
-            type="email"
-            placeholder="Email"
-            required
-            autoComplete="email"
-          />
-        </p>
-        <p>
-          <input
-            name="password"
-            type="password"
-            placeholder="Password"
-            required
-            minLength={8}
-            autoComplete={
-              mode === "sign-in" ? "current-password" : "new-password"
-            }
-          />
-        </p>
-        <button type="submit" disabled={pending}>
-          {mode === "sign-in" ? "Sign in" : "Sign up"}
-        </button>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete={
+                mode === "sign-in" ? "current-password" : "new-password"
+              }
+            />
+          </Field>
+          <FieldError>{error}</FieldError>
+          <Button type="submit" disabled={pending}>
+            {title}
+          </Button>
+        </FieldGroup>
       </form>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        {mode === "sign-in" ? (
-          <Link to="/sign-up" search={search}>
-            Create an account instead
-          </Link>
-        ) : (
-          <Link to="/sign-in" search={search}>
-            Sign in instead
-          </Link>
-        )}
-      </p>
-    </main>
+      {mode === "sign-in" ? (
+        <ButtonLink variant="link" to="/sign-up" search={search}>
+          Create an account instead
+        </ButtonLink>
+      ) : (
+        <ButtonLink variant="link" to="/sign-in" search={search}>
+          Sign in instead
+        </ButtonLink>
+      )}
+    </CardPage>
   );
 }
