@@ -43,7 +43,8 @@ export function BalanceCards({
   const sorted = useMemo(() => [...points].sort((a, b) => a.y - b.y), [points]);
 
   // Lays the cards out before paint: centred on their points, then nudged down past the date
-  // and the card above, and back up if the last one runs off the bottom.
+  // and the card above, and back up if the last one runs off the bottom. Cards that don't fit the
+  // plot's height together do run past it, rather than overlap.
   useLayoutEffect(() => {
     const elements = cards.current.slice(0, sorted.length);
     const heights = elements.map((element) => element?.offsetHeight ?? 0);
@@ -57,15 +58,15 @@ export function BalanceCards({
           : (tops[index - 1] ?? 0) + (heights[index - 1] ?? 0) + gap;
       tops[index] = Math.max(tops[index] ?? 0, minimum);
     }
-    let bottom = plotHeight;
+    const stacked = heights.reduce((sum, each) => sum + each + gap, dateHeight);
+    let bottom = Math.max(plotHeight, stacked);
     for (let index = tops.length - 1; index >= 0; index--) {
       const top = Math.min(tops[index] ?? 0, bottom - (heights[index] ?? 0));
       tops[index] = top;
       bottom = top - gap;
     }
     elements.forEach((element, index) => {
-      if (element)
-        element.style.top = `${Math.max(dateHeight + gap, tops[index] ?? 0)}px`;
+      if (element) element.style.top = `${tops[index] ?? 0}px`;
     });
   }, [sorted, plotHeight]);
 
