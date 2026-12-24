@@ -6,13 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>web</title>
     <script>
-      // Sets the theme before the first paint; ThemeProvider takes over from here.
-      document.documentElement.classList.toggle(
-        "dark",
-        localStorage.theme === "dark" ||
-          (localStorage.theme !== "light" &&
-            matchMedia("(prefers-color-scheme: dark)").matches),
-      );
+      // Applies the theme picked with ThemeSwitcher, or else the system's. It's here to run before
+      // the first paint.
+      const systemDark = matchMedia("(prefers-color-scheme: dark)");
+      const applyTheme = () => {
+        const theme = localStorage.getItem("theme");
+        document.documentElement.classList.toggle(
+          "dark",
+          theme ? theme === "dark" : systemDark.matches,
+        );
+      };
+      applyTheme();
+      systemDark.addEventListener("change", applyTheme);
     </script>
   </head>
   <body>
