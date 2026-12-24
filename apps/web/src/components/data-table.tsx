@@ -38,7 +38,7 @@ export function DataTableHead({
   return (
     <TableHead
       className={cn(
-        "sticky top-0 h-8 border-b bg-background px-3 text-muted-foreground last:pr-5",
+        "sticky top-0 h-8 border-b bg-card px-3 text-muted-foreground last:pr-5",
         className,
       )}
       {...props}

@@ -138,7 +138,8 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    /* Grey in light mode, so that the white cards stand out, like in shadcn's own previews. */
+    @apply bg-muted text-foreground dark:bg-background;
   }
   html {
     @apply font-sans;

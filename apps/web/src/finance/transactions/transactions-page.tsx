@@ -1,7 +1,7 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { getRouteApi } from "@tanstack/react-router";
 import { ButtonLink } from "@/components/button-link.tsx";
-import { Page } from "@/components/page.tsx";
+import { Page, PageSection } from "@/components/page.tsx";
 import { Toolbar } from "@/components/toolbar.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
@@ -39,8 +39,10 @@ export function TransactionsPage() {
         </ButtonLink>
       }
     >
-      <Filters search={search} />
-      <TransactionsTable data={data} search={search} />
+      <PageSection fill>
+        <Filters search={search} />
+        <TransactionsTable data={data} search={search} />
+      </PageSection>
     </Page>
   );
 }

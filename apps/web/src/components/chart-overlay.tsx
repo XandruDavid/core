@@ -104,7 +104,7 @@ export function ChartDot({
 }) {
   return (
     <div
-      className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full border-2 border-background"
+      className="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full border-2 border-card"
       style={{ left: x, top: y, background: color }}
     />
   );
