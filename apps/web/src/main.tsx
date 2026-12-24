@@ -3,6 +3,7 @@ import { DbProvider } from "@tanstack/react-db";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./index.css";
 import { dbClient, queryClient, router } from "./router.tsx";
 
 const root = document.getElementById("root");

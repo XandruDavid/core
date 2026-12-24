@@ -2,7 +2,12 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   options: { typeAware: true },
-  ignorePatterns: ["**/dist/", "apps/web/src/routeTree.gen.ts"],
+  ignorePatterns: [
+    "**/dist/",
+    "apps/web/src/routeTree.gen.ts",
+    // shadcn's own code.
+    "apps/web/src/components/ui/",
+  ],
   rules: {
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
