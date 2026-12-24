@@ -1,5 +1,6 @@
+import { addMonths } from "api/finance/accounts/account-changes.shared";
 import { useEffect, useReducer } from "react";
-import { day } from "../dates.ts";
+import { day, isoDay, parseDay } from "../dates.ts";
 import { sameWindow, type TimeWindow } from "./time-window.ts";
 
 // Each range and how many months back it reaches; null shows everything.
@@ -16,12 +17,7 @@ export function rangeWindow(
   extent: TimeWindow,
 ): TimeWindow {
   if (!months) return extent;
-  const end = new Date(extent.to);
-  const from = Date.UTC(
-    end.getUTCFullYear(),
-    end.getUTCMonth() - months,
-    end.getUTCDate(),
-  );
+  const from = parseDay(addMonths(isoDay(extent.to), -months));
   return { from: Math.max(from, extent.from), to: extent.to };
 }
 
