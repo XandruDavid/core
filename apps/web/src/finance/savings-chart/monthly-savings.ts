@@ -1,8 +1,10 @@
 import { useLiveQuery } from "@tanstack/react-db";
+import { addMonths } from "api/finance/accounts/account-changes.shared";
 import { useMemo } from "react";
 import { categories } from "../categories/categories.collection.ts";
 import { categoryGroups } from "../categories/category-groups.collection.ts";
 import { useAccountHistories } from "../accounts/account-histories.ts";
+import { today } from "../dates.ts";
 import { transactions } from "../transactions/transactions.collection.ts";
 import { keptPayments } from "./kept-payments.ts";
 
@@ -39,10 +41,7 @@ const noTotals = () => ({
   kept: 0,
 });
 
-function monthAfter(month: string) {
-  const [year = 0, number = 0] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7);
-}
+const monthAfter = (month: string) => addMonths(`${month}-01`, 1).slice(0, 7);
 
 // Every month from the first transaction's to the current one, oldest first.
 export function useMonthlySavings(): SavingsMonth[] {
@@ -87,7 +86,7 @@ export function useMonthlySavings(): SavingsMonth[] {
       }
     }
 
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = today().slice(0, 7);
     const first = [...totals.keys()].reduce(
       (earliest, month) => (month < earliest ? month : earliest),
       currentMonth,

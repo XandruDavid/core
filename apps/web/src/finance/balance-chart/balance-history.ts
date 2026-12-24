@@ -4,7 +4,8 @@ import {
   type AccountHistory,
   useAccountHistories,
 } from "../accounts/account-histories.ts";
-import { day, parseDay, type TimeWindow } from "./time-window.ts";
+import { day, parseDay, today } from "../dates.ts";
+import type { TimeWindow } from "./time-window.ts";
 
 export const netWorthId = "net-worth";
 
@@ -72,9 +73,7 @@ export function useBalanceHistory(): BalanceHistory {
     // The net worth has every account's changes.
     const days = [...new Set(ledgers[0]?.times)];
 
-    const now = new Date();
-    const to =
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + day;
+    const to = parseDay(today()) + day;
     const extent = { from: days[0] ?? to - day, to };
     return { ledgers, days, extent };
   }, [histories]);

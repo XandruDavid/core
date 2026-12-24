@@ -6,6 +6,7 @@ import {
 import type { Account } from "api/finance/accounts/account.contract";
 import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useMemo } from "react";
+import { today } from "../dates.ts";
 import { transactions } from "../transactions/transactions.collection.ts";
 import { accounts } from "./accounts.collection.ts";
 
@@ -16,8 +17,6 @@ export interface AccountHistory {
   // In cents.
   balance: number;
 }
-
-export const today = () => new Date().toISOString().slice(0, 10);
 
 // Every account by name.
 export function useAccountHistories(): AccountHistory[] {

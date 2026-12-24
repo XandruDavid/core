@@ -1,16 +1,11 @@
 import { useId, useState } from "react";
+import { RangeToggle } from "@/components/range-toggle.tsx";
 import { Toolbar } from "@/components/toolbar.tsx";
 import { Field, FieldLabel } from "@/components/ui/field.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
+import { day, isoDay, parseDay } from "../dates.ts";
 import { ranges, rangeWindow } from "./chart-view.ts";
-import {
-  day,
-  isoDay,
-  parseDay,
-  sameWindow,
-  type TimeWindow,
-} from "./time-window.ts";
+import { sameWindow, type TimeWindow } from "./time-window.ts";
 
 // Picks the window the chart shows: a button per range, and from/to dates.
 export function WindowControls({
@@ -24,25 +19,14 @@ export function WindowControls({
 }) {
   const active = ranges.find(([, months]) =>
     sameWindow(rangeWindow(months, extent), window),
-  );
+  )?.[1];
   return (
     <Toolbar>
-      <ToggleGroup
-        aria-label="Range"
-        variant="outline"
-        spacing={0}
-        value={active ? [active[0]] : []}
-      >
-        {ranges.map(([key, months]) => (
-          <ToggleGroupItem
-            key={key}
-            value={key}
-            onClick={() => onChange(rangeWindow(months, extent))}
-          >
-            {key}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <RangeToggle
+        ranges={ranges}
+        active={active}
+        onPick={(months) => onChange(rangeWindow(months, extent))}
+      />
       <DateField
         label="From"
         value={window.from}

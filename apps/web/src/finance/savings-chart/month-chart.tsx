@@ -3,12 +3,14 @@ import { Chart } from "@tanstack/charts/react";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { useNavigate } from "@tanstack/react-router";
+import { addMonths } from "api/finance/accounts/account-changes.shared";
 import { useRef, useState } from "react";
 import {
   ChartCard,
   ChartCardRow,
   ChartCardTitle,
 } from "@/components/chart-overlay.tsx";
+import { day, isoDay, parseDay } from "../dates.ts";
 import { formatChange, formatMonth, formatWholeEuros } from "../format.ts";
 import type { SavingsMonth } from "./monthly-savings.ts";
 
@@ -32,7 +34,7 @@ const shortMonth = new Intl.DateTimeFormat(undefined, {
   month: "short",
   timeZone: "UTC",
 });
-const firstDay = (month: string) => new Date(`${month}-01T00:00:00Z`);
+const firstDay = (month: string) => new Date(parseDay(`${month}-01`));
 
 // January as its year, the other months by name.
 const tickLabel = (month: string) =>
@@ -96,15 +98,9 @@ export function MonthChart<T extends SavingsMonth>({
         }
         onSelect={(point) => {
           if (!point) return;
-          const { month } = point.datum;
-          const start = firstDay(month);
-          const end = new Date(
-            Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0),
-          );
-          void navigate({
-            to: "/finance/transactions",
-            search: { from: `${month}-01`, to: end.toISOString().slice(0, 10) },
-          });
+          const from = `${point.datum.month}-01`;
+          const to = isoDay(parseDay(addMonths(from, 1)) - day);
+          void navigate({ to: "/finance/transactions", search: { from, to } });
         }}
       />
       {focus && <MonthCard {...focus} />}

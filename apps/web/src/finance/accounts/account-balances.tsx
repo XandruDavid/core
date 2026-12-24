@@ -12,8 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx";
+import { today } from "../dates.ts";
 import { formatMoney, formatMonth } from "../format.ts";
-import { today, useAccountHistories } from "./account-histories.ts";
+import { useAccountHistories } from "./account-histories.ts";
 
 // The accounts with their balances today, and the totals over them.
 export function AccountBalances() {

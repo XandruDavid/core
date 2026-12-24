@@ -25,6 +25,7 @@ function periodLabel({ date, period }: BalancePoint) {
   if (period === "week") return `Week of ${formatDay(date)}`;
   return formatDay(date);
 }
+
 const causes = {
   loan: "Loan",
   interest: "Interest and fees",

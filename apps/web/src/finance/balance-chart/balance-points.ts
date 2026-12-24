@@ -1,5 +1,6 @@
+import { day } from "../dates.ts";
 import type { BalanceHistory, Ledger, Series } from "./balance-history.ts";
-import { day, type TimeWindow } from "./time-window.ts";
+import type { TimeWindow } from "./time-window.ts";
 
 // Detail levels, finest first. "transaction" draws a point for every day with a change, so
 // it's exact and never needs more points than one per day would; a period level draws one point

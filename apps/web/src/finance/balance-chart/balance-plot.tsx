@@ -18,12 +18,13 @@ import {
 import { d3Curve } from "@tanstack/charts/d3/shape";
 import { curveStepAfter } from "d3-shape";
 import { useMemo, useRef, useState } from "react";
+import { isoDay } from "../dates.ts";
 import { formatWholeEuros } from "../format.ts";
 import { BalanceCards } from "./balance-cards.tsx";
 import type { BalanceHistory } from "./balance-history.ts";
 import { type BalancePoint, balancePoints } from "./balance-points.ts";
 import { shortest, type View, type ZoomAction } from "./chart-view.ts";
-import { isoDay, type TimeWindow } from "./time-window.ts";
+import type { TimeWindow } from "./time-window.ts";
 
 type Scene = ChartScene<BalancePoint, Date, number>;
 

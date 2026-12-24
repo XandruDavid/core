@@ -1,5 +1,6 @@
 import { useEffect, useReducer } from "react";
-import { day, sameWindow, type TimeWindow } from "./time-window.ts";
+import { day } from "../dates.ts";
+import { sameWindow, type TimeWindow } from "./time-window.ts";
 
 // Each range and how many months back it reaches; null shows everything.
 export const ranges = [

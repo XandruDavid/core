@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Legend, LegendItem, LegendNote } from "@/components/legend.tsx";
+import { RangeToggle } from "@/components/range-toggle.tsx";
 import { Toolbar } from "@/components/toolbar.tsx";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { formatMoney, formatWholeEuros } from "../format.ts";
 import { EarnedSpentPlot } from "./earned-spent-plot.tsx";
 import { colors } from "./month-chart.tsx";
@@ -33,22 +33,7 @@ export function SavingsChart() {
   return (
     <>
       <Toolbar className="items-center">
-        <ToggleGroup
-          aria-label="Range"
-          variant="outline"
-          spacing={0}
-          value={[String(range)]}
-        >
-          {ranges.map(([key, count]) => (
-            <ToggleGroupItem
-              key={key}
-              value={String(count)}
-              onClick={() => setRange(count)}
-            >
-              {key}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <RangeToggle ranges={ranges} active={range} onPick={setRange} />
         <Summary months={shown} />
       </Toolbar>
       <SavingsPlot months={shown} />
