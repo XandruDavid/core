@@ -1,8 +1,7 @@
-import type { Transaction } from "api/finance/transactions/transaction.contract";
 import type { BalanceHistory, Ledger, Series } from "./balance-history.ts";
 import { day, type TimeWindow } from "./time-window.ts";
 
-// Detail levels, finest first. "transaction" draws a point for every day with a transaction, so
+// Detail levels, finest first. "transaction" draws a point for every day with a change, so
 // it's exact and never needs more points than one per day would; a period level draws one point
 // per period. Each point sits at the start of its day or period and holds the balance at its end.
 const levels = ["transaction", "week", "month"] as const;
@@ -10,14 +9,14 @@ type Level = (typeof levels)[number];
 
 // A line's points: each is the balance in cents from its date until the next point. `period` is
 // what the point stands for: a level, or the end of today. At the transaction level a point
-// carries its line's transactions that day.
+// carries its line's changes that day.
 export interface BalancePoint {
   key: string;
   series: Series;
   date: Date;
   balance: number;
   period: Level | "today";
-  transactions: readonly Transaction[];
+  changes: Ledger["changes"];
 }
 
 // The most points one line may draw in the window it's shown in. A line with ~1,800 points took
@@ -51,7 +50,7 @@ function after(times: readonly number[], time: number) {
   return low;
 }
 
-// The balance once every transaction before `time` is counted.
+// The balance once every change before `time` is counted.
 const balanceBefore = (ledger: Ledger, time: number) =>
   ledger.balances[after(ledger.times, time - 1) - 1] ?? 0;
 
@@ -121,7 +120,7 @@ export function balancePoints(
   const starts: { time: number; period: Level }[] = [];
   for (const { from, to, level } of segments) {
     if (level === "transaction") {
-      // Holds the balance from the segment's start until its first day with a transaction.
+      // Holds the balance from the segment's start until its first day with a change.
       if (days[after(days, from - 1)] !== from) {
         starts.push({ time: from, period: level });
       }
@@ -146,9 +145,9 @@ export function balancePoints(
         date: new Date(time),
         balance: balanceBefore(ledger, next),
         period,
-        transactions:
+        changes:
           period === "transaction"
-            ? ledger.transactions.slice(
+            ? ledger.changes.slice(
                 after(ledger.times, time - 1),
                 after(ledger.times, time),
               )
@@ -162,7 +161,7 @@ export function balancePoints(
       date: new Date(extent.to),
       balance: balanceBefore(ledger, extent.to),
       period: "today",
-      transactions: [],
+      changes: [],
     });
     return points;
   });

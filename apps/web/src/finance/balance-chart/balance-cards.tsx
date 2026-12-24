@@ -1,31 +1,34 @@
 import type { ChartPoint } from "@tanstack/charts";
-import type { Transaction } from "api/finance/transactions/transaction.contract";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { BalancePoint } from "./balance-points.ts";
-import { netWorthId } from "./balance-history.ts";
+import { type Ledger, netWorthId } from "./balance-history.ts";
 import { useCategoryNames } from "../categories/category-names.ts";
-import { formatChange, formatDay, formatMoney } from "../format.ts";
-
-const monthFormat = new Intl.DateTimeFormat(undefined, {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import {
+  formatChange,
+  formatDay,
+  formatMoney,
+  formatMonth,
+} from "../format.ts";
 
 // What a point stands for, as the hovered date's label.
 function periodLabel({ date, period }: BalancePoint) {
   if (period === "today") return "Today";
-  if (period === "month") return monthFormat.format(date);
+  if (period === "month") return formatMonth(date);
   if (period === "week") return `Week of ${formatDay(date)}`;
   return formatDay(date);
 }
-const shownTransactions = 4;
+const causes = {
+  loan: "Loan",
+  interest: "Interest and fees",
+  noted: "Adjusted to noted balance",
+};
+const shownChanges = 4;
 const gap = 4;
 // The date label's height above the plot's top; the cards start below it.
 const dateHeight = 22;
 
 // One card per focused line, beside its point: the line's balance and, at the transaction level,
-// the day's change and the account's transactions. Cards that would overlap are pushed apart.
+// the day's change and what made it up. Cards that would overlap are pushed apart.
 export function BalanceCards({
   points,
   plotWidth,
@@ -66,7 +69,9 @@ export function BalanceCards({
     });
   }, [sorted, plotHeight]);
 
-  const describe = ({ payee, categoryId, splits }: Transaction) => {
+  const describe = (step: Ledger["changes"][number]) => {
+    if (!("transaction" in step)) return causes[step.cause];
+    const { payee, categoryId, splits } = step.transaction;
     const category =
       splits.length > 0 ? "Split" : categoryNames.get(categoryId ?? "");
     return [payee, category].filter(Boolean).join(" · ") || "Transaction";
@@ -96,10 +101,10 @@ export function BalanceCards({
   );
 
   const cardsElements = sorted.map((point, index) => {
-    const { series, balance, period, transactions } = point.datum;
+    const { series, balance, period, changes } = point.datum;
     const leftSide = point.x > plotWidth / 2;
-    const change = transactions.reduce((sum, { amount }) => sum + amount, 0);
-    const listed = series.id === netWorthId ? [] : transactions;
+    const change = changes.reduce((sum, { amount }) => sum + amount, 0);
+    const listed = series.id === netWorthId ? [] : changes;
     return (
       <div
         key={series.id}
@@ -129,22 +134,22 @@ export function BalanceCards({
             <span style={{ color: "#6b7280" }}> ({formatChange(change)})</span>
           )}
         </div>
-        {listed.slice(0, shownTransactions).map((transaction) => (
+        {listed.slice(0, shownChanges).map((step) => (
           <div
-            key={transaction.id}
+            key={"transaction" in step ? step.transaction.id : step.cause}
             style={{
               display: "flex",
               gap: 12,
               justifyContent: "space-between",
             }}
           >
-            <span style={{ color: "#4b5563" }}>{describe(transaction)}</span>
-            <span>{formatChange(transaction.amount)}</span>
+            <span style={{ color: "#4b5563" }}>{describe(step)}</span>
+            <span>{formatChange(step.amount)}</span>
           </div>
         ))}
-        {listed.length > shownTransactions && (
+        {listed.length > shownChanges && (
           <div style={{ color: "#6b7280" }}>
-            and {listed.length - shownTransactions} more
+            and {listed.length - shownChanges} more
           </div>
         )}
       </div>

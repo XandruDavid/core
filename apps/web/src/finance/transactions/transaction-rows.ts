@@ -9,6 +9,8 @@ import { transactions } from "./transactions.collection.ts";
 export interface TransactionRow extends Transaction {
   account: string;
   category: string | null;
+  // Its account, and the loans or assets it's a payment for.
+  accountIds: readonly string[];
   // Its category, or its parts' if it's split; null for a missing one.
   categoryIds: readonly (string | null)[];
   // Everything a text search looks through, in lower case.
@@ -34,12 +36,12 @@ export function useTransactionRows(): TransactionRow[] {
     return data.map((transaction) => {
       const { splits, importedRow } = transaction;
       const isSplit = splits.length > 0;
-      const categoryIds = isSplit
-        ? splits.map(({ categoryId }) => categoryId)
-        : [transaction.categoryId];
-      const labels = categoryIds.map(
-        (id) => categoryNames.get(id ?? "") ?? null,
-      );
+      const parts = isSplit ? splits : [transaction];
+      const labels = parts.map(({ categoryId, towardAccountId }) => {
+        const name = categoryNames.get(categoryId ?? "") ?? null;
+        const toward = accountNames.get(towardAccountId ?? "");
+        return toward ? `${name ?? "Uncategorised"} → ${toward}` : name;
+      });
       const account = accountNames.get(transaction.accountId) ?? "";
       const category = isSplit
         ? `Split: ${labels.map((label) => label ?? "Uncategorised").join(", ")}`
@@ -48,7 +50,11 @@ export function useTransactionRows(): TransactionRow[] {
         ...transaction,
         account,
         category,
-        categoryIds,
+        accountIds: [
+          transaction.accountId,
+          ...parts.flatMap(({ towardAccountId }) => towardAccountId ?? []),
+        ],
+        categoryIds: parts.map(({ categoryId }) => categoryId),
         text: [
           account,
           category,

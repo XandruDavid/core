@@ -1,4 +1,4 @@
-// How finance pages show money, given in cents, and days.
+// How finance pages show money, given in cents, days and months.
 
 const euros = (options: Intl.NumberFormatOptions = {}) => {
   const format = new Intl.NumberFormat(undefined, {
@@ -19,3 +19,10 @@ const day = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 export const formatDay = (date: Date) => day.format(date);
+
+const month = new Intl.DateTimeFormat(undefined, {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export const formatMonth = (date: Date) => month.format(date);

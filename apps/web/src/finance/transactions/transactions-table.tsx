@@ -43,7 +43,7 @@ const columns = helper.columns([
   helper.accessor("account", {
     header: "Account",
     ...text,
-    filterFn: (row, _, id: string) => row.original.accountId === id,
+    filterFn: (row, _, id: string) => row.original.accountIds.includes(id),
   }),
   helper.accessor((row) => row.payee ?? undefined, {
     id: "payee",
