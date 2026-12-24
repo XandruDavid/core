@@ -3,6 +3,15 @@ import {
   addMonths,
   remainingPayments,
 } from "api/finance/accounts/account-changes.shared";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx";
 import { formatMoney, formatMonth } from "../format.ts";
 import { today, useAccountHistories } from "./account-histories.ts";
 
@@ -13,35 +22,51 @@ export function AccountBalances() {
     formatMoney(of.reduce((sum, { balance }) => sum + balance, 0));
 
   return (
-    <section>
-      <h2>Accounts</h2>
-      <ul>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Account</TableHead>
+          <TableHead>Details</TableHead>
+          <TableHead className="text-right">Balance</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map(({ account, balance }) => (
-          <li key={account.id}>
-            {account.name}: {formatMoney(balance)}
-            {account.onBudget ? "" : " (off budget)"}
-            {account.closed ? " (closed)" : ""}
-            {account.loan && <StillToPay loan={account.loan} />}
-          </li>
+          <TableRow key={account.id}>
+            <TableCell>{account.name}</TableCell>
+            <TableCell>
+              {[
+                !account.onBudget && "Off budget",
+                account.closed && "Closed",
+                account.loan && stillToPay(account.loan),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </TableCell>
+            <TableCell className="text-right">{formatMoney(balance)}</TableCell>
+          </TableRow>
         ))}
-      </ul>
-      <h2>Totals</h2>
-      <p>On budget: {total(rows.filter(({ account }) => account.onBudget))}</p>
-      <p>Net worth: {total(rows)}</p>
-    </section>
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell colSpan={2}>On budget</TableCell>
+          <TableCell className="text-right">
+            {total(rows.filter(({ account }) => account.onBudget))}
+          </TableCell>
+        </TableRow>
+        <TableRow>
+          <TableCell colSpan={2}>Net worth</TableCell>
+          <TableCell className="text-right">{total(rows)}</TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
   );
 }
 
 // The payments a loan still takes, which is more than its debt: they include interest to come.
-function StillToPay({ loan }: { loan: Loan }) {
+function stillToPay(loan: Loan): string | null {
   const left = remainingPayments(loan, today());
   if (left === 0) return null;
   const last = new Date(addMonths(loan.firstPayment, loan.months - 1));
-  return (
-    <>
-      , {left} {left === 1 ? "payment" : "payments"} of{" "}
-      {formatMoney(loan.monthlyPayment)} left (
-      {formatMoney(left * loan.monthlyPayment)}) until {formatMonth(last)}
-    </>
-  );
+  return `${left} ${left === 1 ? "payment" : "payments"} of ${formatMoney(loan.monthlyPayment)} left (${formatMoney(left * loan.monthlyPayment)}) until ${formatMonth(last)}`;
 }

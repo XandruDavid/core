@@ -3,6 +3,7 @@ import {
   type Account,
   accountTypes,
 } from "api/finance/accounts/account.contract";
+import { Legend, LegendToggle } from "@/components/legend.tsx";
 import {
   type BalanceHistory,
   type Ledger,
@@ -48,37 +49,38 @@ function HistoryChart({ history }: { history: BalanceHistory }) {
   const byType = Map.groupBy(ledgers, ({ series }) => series.type);
   const toggles = (group: readonly Ledger[] = []) =>
     group.map(({ series: { id, name, color } }) => (
-      <label key={id} style={{ marginRight: "1rem" }}>
-        <input
-          type="checkbox"
-          checked={!hidden.has(id)}
-          onChange={() => toggle(id)}
-          style={{ accentColor: color }}
-        />
+      <LegendToggle
+        key={id}
+        color={color}
+        checked={!hidden.has(id)}
+        onCheckedChange={() => toggle(id)}
+      >
         {name}
-      </label>
+      </LegendToggle>
     ));
 
   return (
-    <section>
+    <>
       <WindowControls window={view.target} extent={extent} onChange={moveTo} />
-      <div>{toggles(byType.get(null))}</div>
-      {accountTypes.map((type) => {
-        const group = byType.get(type);
-        return (
-          group && (
-            <div key={type}>
-              {typeNames[type]}: {toggles(group)}
-            </div>
-          )
-        );
-      })}
+      <div className="flex flex-col gap-1.5">
+        <Legend>{toggles(byType.get(null))}</Legend>
+        {accountTypes.map((type) => {
+          const group = byType.get(type);
+          return (
+            group && (
+              <Legend key={type} label={typeNames[type]}>
+                {toggles(group)}
+              </Legend>
+            )
+          );
+        })}
+      </div>
       <BalancePlot
         history={history}
         view={view}
         hidden={hidden}
         onZoom={zoom}
       />
-    </section>
+    </>
   );
 }

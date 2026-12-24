@@ -4,6 +4,11 @@ import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import {
+  ChartCard,
+  ChartCardRow,
+  ChartCardTitle,
+} from "@/components/chart-overlay.tsx";
 import { formatChange, formatMonth, formatWholeEuros } from "../format.ts";
 import type { SavingsMonth } from "./monthly-savings.ts";
 
@@ -12,12 +17,16 @@ const height = 300;
 // Blue for money in and saved, red for money out and overspent; paler for the current month. Money
 // out that's kept, as less debt or an asset, only has a red outline.
 export const colors = {
-  in: "#2563eb",
-  out: "#dc2626",
-  kept: "white",
-  line: "#111827",
+  in: "var(--money-in)",
+  out: "var(--money-out)",
+  kept: "var(--card)",
+  line: "var(--foreground)",
 };
-export const currentColors = { in: "#93c5fd", out: "#fca5a5", kept: "white" };
+export const currentColors = {
+  in: "var(--money-in-pale)",
+  out: "var(--money-out-pale)",
+  kept: "var(--card)",
+};
 
 const shortMonth = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -77,7 +86,7 @@ export function MonthChart<T extends SavingsMonth>({
   } | null>(null);
 
   return (
-    <div ref={wrapper} style={{ position: "relative", cursor: "pointer" }}>
+    <div ref={wrapper} className="relative cursor-pointer">
       <Chart
         definition={definition}
         height={height}
@@ -122,45 +131,24 @@ function MonthCard({
     rows.push(["Uncategorised", datum.uncategorised]);
   }
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 8,
-        left: x + (leftSide ? -30 : 30),
-        transform: leftSide ? "translateX(-100%)" : undefined,
-        pointerEvents: "none",
-        background: "white",
-        border: "1px solid #e5e7eb",
-        borderRadius: 6,
-        boxShadow: "0 2px 8px rgb(0 0 0 / 0.08)",
-        padding: "4px 8px",
-        font: "12px system-ui, sans-serif",
-        whiteSpace: "nowrap",
-      }}
-    >
-      <strong>{formatMonth(firstDay(datum.month))}</strong>
-      {datum.current && " so far"}
+    <ChartCard x={x} top={8} offset={30} flip={leftSide}>
+      <ChartCardTitle note={datum.current ? "so far" : undefined}>
+        {formatMonth(firstDay(datum.month))}
+      </ChartCardTitle>
       {rows.map(([label, amount]) => (
-        <CardRow key={label} label={label} amount={amount} />
+        <ChartCardRow key={label} label={label} value={formatChange(amount)} />
       ))}
-      <strong>
-        <CardRow
-          label={datum.saved < 0 ? "Overspent" : "Saved"}
-          amount={datum.saved}
-        />
-      </strong>
+      <ChartCardRow
+        label={datum.saved < 0 ? "Overspent" : "Saved"}
+        value={formatChange(datum.saved)}
+        strong
+      />
       {datum.average !== null && (
-        <CardRow label="Average of 12 months" amount={datum.average} />
+        <ChartCardRow
+          label="Average of 12 months"
+          value={formatChange(datum.average)}
+        />
       )}
-    </div>
-  );
-}
-
-function CardRow({ label, amount }: { label: string; amount: number }) {
-  return (
-    <div style={{ display: "flex", gap: 16, justifyContent: "space-between" }}>
-      <span>{label}</span>
-      <span>{formatChange(amount)}</span>
-    </div>
+    </ChartCard>
   );
 }

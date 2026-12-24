@@ -1,5 +1,17 @@
 import { useLiveQuery } from "@tanstack/react-db";
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
+import { ButtonLink } from "@/components/button-link.tsx";
+import { Page } from "@/components/page.tsx";
+import { Toolbar } from "@/components/toolbar.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Checkbox } from "@/components/ui/checkbox.tsx";
+import { Field, FieldLabel } from "@/components/ui/field.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import {
+  NativeSelect,
+  NativeSelectOptGroup,
+  NativeSelectOption,
+} from "@/components/ui/native-select.tsx";
 import { accounts } from "../accounts/accounts.collection.ts";
 import { categories } from "../categories/categories.collection.ts";
 import { categoryGroups } from "../categories/category-groups.collection.ts";
@@ -18,21 +30,18 @@ export function TransactionsPage() {
   const data = useTransactionRows();
 
   return (
-    <main
-      style={{
-        boxSizing: "border-box",
-        height: "calc(100dvh - 16px)",
-        display: "flex",
-        flexDirection: "column",
-      }}
+    <Page
+      title="Transactions"
+      fill
+      actions={
+        <ButtonLink variant="outline" to="/finance">
+          Finance
+        </ButtonLink>
+      }
     >
-      <h1>Transactions</h1>
-      <p>
-        <Link to="/finance">Finance</Link>
-      </p>
       <Filters search={search} />
       <TransactionsTable data={data} search={search} />
-    </main>
+    </Page>
   );
 }
 
@@ -57,95 +66,104 @@ function Filters({ search }: { search: TransactionsSearch }) {
   };
 
   return (
-    <search style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-      <label>
-        Search{" "}
-        <input
-          type="search"
-          value={search.text ?? ""}
-          onChange={(event) => {
-            set("text", event.target.value);
-          }}
-        />
-      </label>
-      <label>
-        Account{" "}
-        <select
-          value={search.account ?? ""}
-          onChange={(event) => {
-            set("account", event.target.value);
+    <search>
+      <Toolbar>
+        <Field>
+          <FieldLabel htmlFor="text">Search</FieldLabel>
+          <Input
+            id="text"
+            type="search"
+            value={search.text ?? ""}
+            onChange={(event) => {
+              set("text", event.target.value);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="account">Account</FieldLabel>
+          <NativeSelect
+            id="account"
+            value={search.account ?? ""}
+            onChange={(event) => {
+              set("account", event.target.value);
+            }}
+          >
+            <NativeSelectOption value="">All</NativeSelectOption>
+            {accountRows.map(({ id, name }) => (
+              <NativeSelectOption key={id} value={id}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="category">Category</FieldLabel>
+          <NativeSelect
+            id="category"
+            value={search.category ?? ""}
+            onChange={(event) => {
+              set("category", event.target.value);
+            }}
+          >
+            <NativeSelectOption value="">All</NativeSelectOption>
+            <NativeSelectOption value={uncategorised}>
+              Uncategorised
+            </NativeSelectOption>
+            {groupRows.map((group) => (
+              <NativeSelectOptGroup key={group.id} label={group.name}>
+                {categoryRows
+                  .filter(({ groupId }) => groupId === group.id)
+                  .map(({ id, name }) => (
+                    <NativeSelectOption key={id} value={id}>
+                      {name}
+                    </NativeSelectOption>
+                  ))}
+              </NativeSelectOptGroup>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="from">From</FieldLabel>
+          <Input
+            id="from"
+            type="date"
+            value={search.from ?? ""}
+            onChange={(event) => {
+              set("from", event.target.value);
+            }}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="to">To</FieldLabel>
+          <Input
+            id="to"
+            type="date"
+            value={search.to ?? ""}
+            onChange={(event) => {
+              set("to", event.target.value);
+            }}
+          />
+        </Field>
+        <Field orientation="horizontal">
+          <Checkbox
+            id="unreviewed"
+            checked={search.reviewed === false}
+            onCheckedChange={(checked) => {
+              set("reviewed", checked ? false : undefined);
+            }}
+          />
+          <FieldLabel htmlFor="unreviewed">Needs review</FieldLabel>
+        </Field>
+        <Button
+          variant="outline"
+          disabled={Object.keys(search).length === 0}
+          onClick={() => {
+            change({});
           }}
         >
-          <option value="">All</option>
-          {accountRows.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Category{" "}
-        <select
-          value={search.category ?? ""}
-          onChange={(event) => {
-            set("category", event.target.value);
-          }}
-        >
-          <option value="">All</option>
-          <option value={uncategorised}>Uncategorised</option>
-          {groupRows.map((group) => (
-            <optgroup key={group.id} label={group.name}>
-              {categoryRows
-                .filter(({ groupId }) => groupId === group.id)
-                .map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <label>
-        From{" "}
-        <input
-          type="date"
-          value={search.from ?? ""}
-          onChange={(event) => {
-            set("from", event.target.value);
-          }}
-        />
-      </label>
-      <label>
-        To{" "}
-        <input
-          type="date"
-          value={search.to ?? ""}
-          onChange={(event) => {
-            set("to", event.target.value);
-          }}
-        />
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={search.reviewed === false}
-          onChange={(event) => {
-            set("reviewed", event.target.checked ? false : undefined);
-          }}
-        />{" "}
-        Needs review
-      </label>
-      <button
-        type="button"
-        disabled={Object.keys(search).length === 0}
-        onClick={() => {
-          change({});
-        }}
-      >
-        Clear
-      </button>
+          Clear
+        </Button>
+      </Toolbar>
     </search>
   );
 }

@@ -181,7 +181,7 @@ export function BalancePlot({
 
   return (
     <div
-      style={{ position: "relative" }}
+      className="relative"
       // Idle hover inspects the date under the pointer; a drag pans instead. This only asks the
       // chart which points are there: focusing them through it goes over every point it draws,
       // twice per move, which lags behind the pointer.

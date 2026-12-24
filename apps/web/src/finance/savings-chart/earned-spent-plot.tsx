@@ -44,7 +44,7 @@ export function EarnedSpentPlot({
             (current ? currentColors : colors)[part === "in" ? "in" : "out"],
           maxThickness: 32,
         }),
-        ruleY([0], { id: "zero", stroke: "#6b7280" }),
+        ruleY([0], { id: "zero", stroke: "var(--muted-foreground)" }),
         decorative(
           lineY(months, {
             id: "saved",

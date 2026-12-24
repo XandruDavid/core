@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Toolbar } from "@/components/toolbar.tsx";
+import { Field, FieldLabel } from "@/components/ui/field.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { ranges, rangeWindow } from "./chart-view.ts";
 import {
   day,
@@ -18,34 +22,40 @@ export function WindowControls({
   extent: TimeWindow;
   onChange: (window: TimeWindow) => void;
 }) {
+  const active = ranges.find(([, months]) =>
+    sameWindow(rangeWindow(months, extent), window),
+  );
   return (
-    <div>
-      {ranges.map(([key, months]) => {
-        const range = rangeWindow(months, extent);
-        return (
-          <button
+    <Toolbar>
+      <ToggleGroup
+        aria-label="Range"
+        variant="outline"
+        spacing={0}
+        value={active ? [active[0]] : []}
+      >
+        {ranges.map(([key, months]) => (
+          <ToggleGroupItem
             key={key}
-            type="button"
-            disabled={sameWindow(range, window)}
-            onClick={() => onChange(range)}
+            value={key}
+            onClick={() => onChange(rangeWindow(months, extent))}
           >
             {key}
-          </button>
-        );
-      })}{" "}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <DateField
         label="From"
         value={window.from}
         extent={extent}
         onChange={(from) => onChange({ from, to: window.to })}
-      />{" "}
+      />
       <DateField
-        label="to"
+        label="To"
         value={window.to - day}
         extent={extent}
         onChange={(last) => onChange({ from: window.from, to: last + day })}
       />
-    </div>
+    </Toolbar>
   );
 }
 
@@ -62,12 +72,14 @@ function DateField({
   extent: TimeWindow;
   onChange: (time: number) => void;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const last = extent.to - day;
   return (
-    <label>
-      {label}{" "}
-      <input
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
         type="date"
         value={draft ?? isoDay(value)}
         min={isoDay(extent.from)}
@@ -79,6 +91,6 @@ function DateField({
         }}
         onBlur={() => setDraft(null)}
       />
-    </label>
+    </Field>
   );
 }

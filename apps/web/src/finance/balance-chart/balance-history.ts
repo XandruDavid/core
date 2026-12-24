@@ -34,21 +34,9 @@ export interface BalanceHistory {
   extent: TimeWindow;
 }
 
-// The net worth's colour is its own; the accounts share the chart library's default palette and four
-// more.
-const netWorthColor = "#111827";
-const palette = [
-  "#2563eb",
-  "#f97316",
-  "#10b981",
-  "#8b5cf6",
-  "#ec4899",
-  "#06b6d4",
-  "#854d0e",
-  "#64748b",
-  "#84cc16",
-  "#be123c",
-];
+// The net worth's colour is its own; the accounts take the theme's in turn.
+const netWorthColor = "var(--foreground)";
+const seriesColors = 10;
 
 export function useBalanceHistory(): BalanceHistory {
   const histories = useAccountHistories();
@@ -68,7 +56,7 @@ export function useBalanceHistory(): BalanceHistory {
         id,
         name,
         type,
-        color: palette[index % palette.length] ?? "currentColor",
+        color: `var(--series-${(index % seriesColors) + 1})`,
         changes,
       })),
     ];

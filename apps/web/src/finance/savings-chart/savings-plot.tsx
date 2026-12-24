@@ -25,7 +25,7 @@ export function SavingsPlot({ months }: { months: readonly SavingsMonth[] }) {
             maxThickness: 48,
             radius: { end: 3 },
           }),
-          ruleY([0], { id: "zero", stroke: "#6b7280" }),
+          ruleY([0], { id: "zero", stroke: "var(--muted-foreground)" }),
           decorative(
             lineY(months, {
               id: "average",

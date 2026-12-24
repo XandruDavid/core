@@ -1,5 +1,6 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
-import { Link } from "@tanstack/react-router";
+import { ButtonLink } from "@/components/button-link.tsx";
+import { Page, PageSection } from "@/components/page.tsx";
 import { AccountBalances } from "./accounts/account-balances.tsx";
 import { BalanceChart } from "./balance-chart/balance-chart.tsx";
 import { ImportForm } from "./imports/import-form.tsx";
@@ -14,26 +15,37 @@ export function FinancePage() {
   );
 
   return (
-    <main>
-      <h1>Finance</h1>
-      <p>
-        <Link to="/finance/transactions">All transactions</Link>
-        {unreviewed.length > 0 && (
-          <>
-            {" · "}
-            <Link to="/finance/transactions" search={{ reviewed: false }}>
+    <Page
+      title="Finance"
+      actions={
+        <>
+          {unreviewed.length > 0 && (
+            <ButtonLink
+              variant="outline"
+              to="/finance/transactions"
+              search={{ reviewed: false }}
+            >
               {unreviewed.length} to review
-            </Link>
-          </>
-        )}
-      </p>
-      <h2>Balances over time</h2>
-      <BalanceChart />
-      <AccountBalances />
-      <h2>Savings per month</h2>
-      <SavingsChart />
-      <h2>Import</h2>
-      <ImportForm />
-    </main>
+            </ButtonLink>
+          )}
+          <ButtonLink variant="outline" to="/finance/transactions">
+            All transactions
+          </ButtonLink>
+        </>
+      }
+    >
+      <PageSection title="Balances over time">
+        <BalanceChart />
+      </PageSection>
+      <PageSection title="Accounts">
+        <AccountBalances />
+      </PageSection>
+      <PageSection title="Savings per month">
+        <SavingsChart />
+      </PageSection>
+      <PageSection title="Import">
+        <ImportForm />
+      </PageSection>
+    </Page>
   );
 }

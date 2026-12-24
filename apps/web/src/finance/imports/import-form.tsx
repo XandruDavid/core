@@ -5,6 +5,14 @@ import type {
   ImportTransactionsInput,
 } from "api/finance/imports/import.contract";
 import { type DragEvent, useState } from "react";
+import { Toolbar } from "@/components/toolbar.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field.tsx";
+import { Input } from "@/components/ui/input.tsx";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select.tsx";
 import { apiFetch } from "../../api/api-fetch.ts";
 import { accounts } from "../accounts/accounts.collection.ts";
 import { transactions } from "../transactions/transactions.collection.ts";
@@ -58,15 +66,17 @@ export function ImportForm() {
 
   return (
     <section
+      className="flex flex-col gap-4"
       onDragOver={(event) => {
         event.preventDefault();
       }}
       onDrop={drop}
     >
-      <p>
-        <label>
-          Account{" "}
-          <select
+      <Toolbar>
+        <Field>
+          <FieldLabel htmlFor="import-account">Account</FieldLabel>
+          <NativeSelect
+            id="import-account"
             value={target}
             onChange={(event) => {
               setAccountId(event.target.value);
@@ -74,15 +84,18 @@ export function ImportForm() {
             }}
           >
             {open.map((account) => (
-              <option key={account.id} value={account.id}>
+              <NativeSelectOption key={account.id} value={account.id}>
                 {account.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </label>{" "}
-        <label>
-          Drop an N26 CSV export here, or pick one{" "}
-          <input
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="import-file">
+            Drop an N26 CSV export here, or pick one
+          </FieldLabel>
+          <Input
+            id="import-file"
             type="file"
             accept=".csv,text/csv"
             disabled={!target}
@@ -91,32 +104,33 @@ export function ImportForm() {
               event.target.value = "";
             }}
           />
-        </label>
-      </p>
+        </Field>
+      </Toolbar>
 
       {preview.isPending && <p>Reading {file?.name}…</p>}
-      {preview.error && <p role="alert">{preview.error.message}</p>}
+      <FieldError>{preview.error?.message}</FieldError>
       {file && preview.data && !run.data && (
         <>
           <p>
             {file.name}: {plural(preview.data.added, "new transaction")},{" "}
             {plural(preview.data.skipped, "row")} imported before.
           </p>
-          <button
-            type="button"
-            disabled={preview.data.added === 0 || run.isPending}
-            onClick={() => {
-              run.mutate({ accountId: target, file: file.text });
-            }}
-          >
-            {run.isPending ? "Importing…" : "Import"}
-          </button>{" "}
-          <button type="button" onClick={cancel}>
-            Cancel
-          </button>
+          <Toolbar>
+            <Button
+              disabled={preview.data.added === 0 || run.isPending}
+              onClick={() => {
+                run.mutate({ accountId: target, file: file.text });
+              }}
+            >
+              {run.isPending ? "Importing…" : "Import"}
+            </Button>
+            <Button variant="outline" onClick={cancel}>
+              Cancel
+            </Button>
+          </Toolbar>
         </>
       )}
-      {run.error && <p role="alert">{run.error.message}</p>}
+      <FieldError>{run.error?.message}</FieldError>
       {run.data && (
         <p>
           Imported {plural(run.data.added, "transaction")}

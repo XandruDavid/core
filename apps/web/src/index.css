@@ -73,6 +73,22 @@
   --chart-4: oklch(0.378 0.015 216);
   --chart-5: oklch(0.275 0.011 216.9);
   --radius: 0.625rem;
+  /* Money in and money out, and their paler shades for a month that isn't over. */
+  --money-in: #2563eb;
+  --money-in-pale: #93c5fd;
+  --money-out: #dc2626;
+  --money-out-pale: #fca5a5;
+  /* The accounts' lines. */
+  --series-1: #2563eb;
+  --series-2: #f97316;
+  --series-3: #10b981;
+  --series-4: #8b5cf6;
+  --series-5: #ec4899;
+  --series-6: #06b6d4;
+  --series-7: #854d0e;
+  --series-8: #64748b;
+  --series-9: #84cc16;
+  --series-10: #be123c;
   --sidebar: oklch(0.987 0.002 197.1);
   --sidebar-foreground: oklch(0.148 0.004 228.8);
   --sidebar-primary: oklch(0.218 0.008 223.9);
@@ -126,5 +142,8 @@
   }
   html {
     @apply font-sans;
+  }
+  table {
+    @apply tabular-nums;
   }
 }

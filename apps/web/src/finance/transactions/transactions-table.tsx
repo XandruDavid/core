@@ -12,7 +12,16 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type CSSProperties, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
+import {
+  DataTable,
+  DataTableCell,
+  DataTableHead,
+  dataTableRowHeight,
+  DataTableSortButton,
+  DataTableSpacer,
+} from "@/components/data-table.tsx";
+import { TableBody, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { formatDay, formatMoney } from "../format.ts";
 import type { TransactionRow } from "./transaction-rows.ts";
 import {
@@ -75,27 +84,15 @@ const columns = helper.columns([
   }),
 ]);
 
-const widths: Record<string, string> = {
-  date: "9%",
-  account: "12%",
-  payee: "22%",
-  category: "18%",
-  notes: "20%",
-  reviewed: "9%",
-  amount: "10%",
+const layout: Record<string, string> = {
+  date: "w-[9%]",
+  account: "w-[12%]",
+  payee: "w-[22%]",
+  category: "w-[18%]",
+  notes: "w-[20%]",
+  reviewed: "w-[9%]",
+  amount: "w-[10%] text-right",
 };
-const rowHeight = 32;
-const cellStyle = (columnId: string): CSSProperties => ({
-  boxSizing: "border-box",
-  height: rowHeight,
-  padding: "0 8px",
-  borderBottom: "1px solid #e5e7eb",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  textAlign: columnId === "amount" ? "right" : "left",
-  fontVariantNumeric: "tabular-nums",
-});
 
 // The transactions that match the filters, sortable by every column. Only the rows in view are
 // rendered; empty rows above and below take up the others' height, so it stays a plain table.
@@ -140,10 +137,10 @@ export function TransactionsTable({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => rowHeight,
+    estimateSize: () => dataTableRowHeight,
     getItemKey: (index) => rows[index]?.id ?? index,
     // The sticky header covers this much of the scroll area.
-    scrollPaddingStart: rowHeight,
+    scrollPaddingStart: dataTableRowHeight,
     overscan: 10,
   });
   const items = virtualizer.getVirtualItems();
@@ -155,91 +152,66 @@ export function TransactionsTable({
       <p role="status">
         {rows.length.toLocaleString()} transactions, {formatMoney(total)}
       </p>
-      <div ref={scroller} style={{ flex: 1, minHeight: 200, overflow: "auto" }}>
-        <table
-          aria-rowcount={rows.length + 1}
-          style={{
-            width: "100%",
-            minWidth: 900,
-            tableLayout: "fixed",
-            borderCollapse: "separate",
-            borderSpacing: 0,
-          }}
-        >
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id} aria-rowindex={1}>
-                {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted();
-                  return (
-                    <th
-                      key={header.id}
-                      aria-sort={
-                        sorted === "asc"
-                          ? "ascending"
-                          : sorted === "desc"
-                            ? "descending"
-                            : "none"
-                      }
-                      style={{
-                        ...cellStyle(header.column.id),
-                        position: "sticky",
-                        top: 0,
-                        background: "white",
-                        width: widths[header.column.id],
-                      }}
+      <DataTable scrollRef={scroller} aria-rowcount={rows.length + 1}>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id} aria-rowindex={1}>
+              {group.headers.map((header) => {
+                const sorted = header.column.getIsSorted();
+                return (
+                  <DataTableHead
+                    key={header.id}
+                    aria-sort={
+                      sorted === "asc"
+                        ? "ascending"
+                        : sorted === "desc"
+                          ? "descending"
+                          : "none"
+                    }
+                    className={layout[header.column.id]}
+                  >
+                    <DataTableSortButton
+                      sorted={sorted}
+                      onClick={header.column.getToggleSortingHandler()}
                     >
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        style={{
-                          all: "unset",
-                          cursor: "pointer",
-                          outline: "revert",
-                        }}
+                      <table.FlexRender header={header} />
+                    </DataTableSortButton>
+                  </DataTableHead>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {above > 0 && (
+            <DataTableSpacer height={above} columns={columns.length} />
+          )}
+          {items.map(({ index, key }) => {
+            const row = rows[index];
+            return (
+              row && (
+                <TableRow key={key} aria-rowindex={index + 2}>
+                  {row.getAllCells().map((cell) => {
+                    const value = cell.getValue();
+                    return (
+                      <DataTableCell
+                        key={cell.id}
+                        title={typeof value === "string" ? value : undefined}
+                        className={layout[cell.column.id]}
                       >
-                        <table.FlexRender header={header} />
-                        {sorted ? (sorted === "asc" ? " ▲" : " ▼") : ""}
-                      </button>
-                    </th>
-                  );
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {above > 0 && <Spacer height={above} />}
-            {items.map(({ index, key }) => {
-              const row = rows[index];
-              return (
-                row && (
-                  <tr key={key} aria-rowindex={index + 2}>
-                    {row.getAllCells().map((cell) => {
-                      const value = cell.getValue();
-                      return (
-                        <td
-                          key={cell.id}
-                          title={typeof value === "string" ? value : undefined}
-                          style={cellStyle(cell.column.id)}
-                        >
-                          <table.FlexRender cell={cell} />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                )
-              );
-            })}
-            {below > 0 && <Spacer height={below} />}
-          </tbody>
-        </table>
-      </div>
+                        <table.FlexRender cell={cell} />
+                      </DataTableCell>
+                    );
+                  })}
+                </TableRow>
+              )
+            );
+          })}
+          {below > 0 && (
+            <DataTableSpacer height={below} columns={columns.length} />
+          )}
+        </TableBody>
+      </DataTable>
     </>
   );
 }
-
-const Spacer = ({ height }: { height: number }) => (
-  <tr aria-hidden>
-    <td colSpan={columns.length} style={{ height, padding: 0 }} />
-  </tr>
-);
