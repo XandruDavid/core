@@ -15,10 +15,7 @@ export function DataTable({
   ...props
 }: ComponentProps<"table"> & { scrollRef?: Ref<HTMLDivElement> }) {
   return (
-    <div
-      ref={scrollRef}
-      className="min-h-50 flex-1 overflow-auto rounded-2xl border"
-    >
+    <div ref={scrollRef} className="min-h-50 flex-1 overflow-auto">
       <table
         className={cn(
           // Collapsed borders would scroll away from under the header.
