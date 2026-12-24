@@ -27,7 +27,7 @@
   "devDependencies": {
     "@railway/cli": "5.91.2",
     "@types/bun": "catalog:",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "prettier": "3.10.3",
     "railway": "3.26.0",
     "tsrs": "7.1.0",
