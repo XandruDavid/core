@@ -27,7 +27,7 @@ import { isoDay, type TimeWindow } from "./time-window.ts";
 
 type Scene = ChartScene<BalancePoint, Date, number>;
 
-const height = 360;
+const height = 720;
 
 // A balance holds until the next transaction, so lines step rather than slope.
 const curve = d3Curve(curveStepAfter);
