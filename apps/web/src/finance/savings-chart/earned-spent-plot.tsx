@@ -9,29 +9,40 @@ import {
 } from "./month-chart.tsx";
 import type { SavingsMonth } from "./monthly-savings.ts";
 
-// Two bars per month, earned and spent, and what was saved, the difference, as a line.
+// Two bars per month, earned and spent, and what was saved, the difference, as a line. The top of
+// the spent bar is only outlined for money that paid off debt or bought an asset.
 export function EarnedSpentPlot({
   months,
 }: {
   months: readonly SavingsMonth[];
 }) {
   const definition = useMemo(() => {
-    const bars = months.flatMap((month) => [
-      { ...month, side: "in" as const, amount: month.earned },
-      { ...month, side: "out" as const, amount: month.spent },
-    ]);
+    const bars = months.flatMap((month) => {
+      const { earned, spent } = month;
+      const gone = spent - Math.max(0, Math.min(month.kept, spent));
+      return [
+        { ...month, part: "in" as const, from: 0, to: earned },
+        { ...month, part: "out" as const, from: 0, to: gone },
+        ...(gone < spent
+          ? [{ ...month, part: "kept" as const, from: gone, to: spent }]
+          : []),
+      ];
+    });
     return defineChart({
       marks: [
         barY(bars, {
           id: "earned-spent",
           x: "month",
-          y: "amount",
-          z: "side",
-          key: ({ month, side }) => `${month}:${side}`,
+          y1: "from",
+          y2: "to",
+          // The two parts of what was spent share a bar.
+          z: ({ part }) => (part === "in" ? "in" : "out"),
+          key: ({ month, part }) => `${month}:${part}`,
           layout: group({ padding: 0.05 }),
-          fill: ({ side, current }) => (current ? currentColors : colors)[side],
+          fill: ({ part, current }) => (current ? currentColors : colors)[part],
+          stroke: ({ part, current }) =>
+            (current ? currentColors : colors)[part === "in" ? "in" : "out"],
           maxThickness: 32,
-          radius: { end: 3 },
         }),
         ruleY([0], { id: "zero", stroke: "#6b7280" }),
         decorative(

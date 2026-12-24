@@ -4,20 +4,21 @@ import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { formatChange, formatWholeEuros } from "../format.ts";
+import { formatChange, formatMonth, formatWholeEuros } from "../format.ts";
 import type { SavingsMonth } from "./monthly-savings.ts";
 
 const height = 300;
 
-// Blue for money in and saved, red for money out and overspent; paler for the current month.
-export const colors = { in: "#2563eb", out: "#dc2626", line: "#111827" };
-export const currentColors = { in: "#93c5fd", out: "#fca5a5" };
+// Blue for money in and saved, red for money out and overspent; paler for the current month. Money
+// out that's kept, as less debt or an asset, only has a red outline.
+export const colors = {
+  in: "#2563eb",
+  out: "#dc2626",
+  kept: "white",
+  line: "#111827",
+};
+export const currentColors = { in: "#93c5fd", out: "#fca5a5", kept: "white" };
 
-const longMonth = new Intl.DateTimeFormat(undefined, {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 const shortMonth = new Intl.DateTimeFormat(undefined, {
   month: "short",
   timeZone: "UTC",
@@ -114,6 +115,9 @@ function MonthCard({
     ["Income", datum.income],
     ["Spending", datum.spending],
   ];
+  if (datum.kept !== 0) {
+    rows.push(["of it for debt or assets", -datum.kept]);
+  }
   if (datum.uncategorised !== 0) {
     rows.push(["Uncategorised", datum.uncategorised]);
   }
@@ -134,7 +138,7 @@ function MonthCard({
         whiteSpace: "nowrap",
       }}
     >
-      <strong>{longMonth.format(firstDay(datum.month))}</strong>
+      <strong>{formatMonth(firstDay(datum.month))}</strong>
       {datum.current && " so far"}
       {rows.map(([label, amount]) => (
         <CardRow key={label} label={label} amount={amount} />

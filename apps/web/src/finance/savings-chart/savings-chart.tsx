@@ -52,6 +52,9 @@ export function SavingsChart() {
       <Legend>
         <LegendItem color={colors.in}>Earned</LegendItem>
         <LegendItem color={colors.out}>Spent</LegendItem>
+        <LegendItem color={colors.out} outline>
+          Spent on paying off debt or buying assets
+        </LegendItem>
         <LegendItem color={colors.line} line>
           Saved
         </LegendItem>
@@ -86,10 +89,12 @@ function Legend({ children }: { children: ReactNode }) {
 function LegendItem({
   color,
   line = false,
+  outline = false,
   children,
 }: {
   color: string;
   line?: boolean;
+  outline?: boolean;
   children: string;
 }) {
   return (
@@ -97,11 +102,13 @@ function LegendItem({
       <span
         style={{
           display: "inline-block",
+          boxSizing: "border-box",
+          border: `1px solid ${color}`,
           width: 12,
           height: line ? 2 : 12,
           marginRight: 4,
           verticalAlign: "middle",
-          background: color,
+          background: outline ? "white" : color,
         }}
       />
       {children}
