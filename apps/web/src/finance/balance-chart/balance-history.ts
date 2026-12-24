@@ -31,7 +31,9 @@ export interface BalanceHistory {
   extent: TimeWindow;
 }
 
-// The chart library's default palette, and two more for the accounts beyond it.
+// The net worth's colour is its own; the accounts share the chart library's default palette and two
+// more.
+const netWorthColor = "#111827";
 const palette = [
   "#2563eb",
   "#f97316",
@@ -51,24 +53,22 @@ export function useBalanceHistory(): BalanceHistory {
       {
         id: netWorthId,
         name: "Net worth",
+        color: netWorthColor,
         changes: histories
           .flatMap(({ changes }) => changes)
           .sort((a, b) => a.date.localeCompare(b.date)),
       },
-      ...histories.map(({ account: { id, name }, changes }) => ({
+      ...histories.map(({ account: { id, name }, changes }, index) => ({
         id,
         name,
+        color: palette[index % palette.length] ?? "currentColor",
         changes,
       })),
     ];
-    const ledgers = lines.map(({ id, name, changes }, index): Ledger => {
+    const ledgers = lines.map(({ id, name, color, changes }): Ledger => {
       let balance = 0;
       return {
-        series: {
-          id,
-          name,
-          color: palette[index % palette.length] ?? "currentColor",
-        },
+        series: { id, name, color },
         changes,
         times: changes.map(({ date }) => parseDay(date)),
         balances: changes.map(({ amount }) => (balance += amount)),
