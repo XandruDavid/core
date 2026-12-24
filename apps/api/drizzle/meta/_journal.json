@@ -71,6 +71,13 @@
       "when": 1797971994401,
       "tag": "0009_finance_transaction_reviewed",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798118895344,
+      "tag": "0010_finance_loans_assets",
+      "breakpoints": true
     }
   ]
 }

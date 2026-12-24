@@ -60,6 +60,7 @@ describe("TransactionService", () => {
       amount: -4250,
       payee: "Rewe",
       categoryId: groceries.id,
+      towardAccountId: null,
       notes: "Weekly shop",
       reviewed: true,
       splits: [],
@@ -215,6 +216,7 @@ describe("TransactionService", () => {
           amount: -2000,
           payee: null,
           categoryId: groceries.id,
+          towardAccountId: null,
           notes: null,
         },
         expect.objectContaining({

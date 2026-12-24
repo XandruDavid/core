@@ -10,6 +10,7 @@ import {
   account,
   accountWithBalance,
   createAccountInput,
+  notedBalance,
   updateAccountInput,
 } from "./account.contract.ts";
 import { AccountService } from "./account.service.ts";
@@ -25,7 +26,7 @@ export class AccountTools implements McpTools {
       "list_accounts",
       {
         description:
-          "Lists the user's financial accounts with their balances. If a balance differs from the bank's, transactions are missing.",
+          "Lists the user's financial accounts with their balances. If a balance differs from the bank's, transactions are missing; for an investment, asset or loan, note the right one with note_balance.",
         outputSchema: z.object({ accounts: z.array(accountWithBalance) }),
         annotations: { readOnlyHint: true },
         scopeChallenge: requireAccess("finance", "read"),
@@ -38,7 +39,7 @@ export class AccountTools implements McpTools {
       "create_account",
       {
         description:
-          "Creates a financial account: a bank account, card, cash, investment or loan.",
+          "Creates a financial account: a bank account, card, cash, investment, asset (something owned that has a value, such as a vehicle or a deposit) or loan. With its terms, a loan's debt follows from the payments linked to it with towardAccountId.",
         inputSchema: createAccountInput,
         outputSchema: account,
         scopeChallenge: requireAccess("finance", "write"),
@@ -50,7 +51,7 @@ export class AccountTools implements McpTools {
       "update_account",
       {
         description:
-          "Renames an account, changes its type or budget status, or closes or reopens it.",
+          "Renames an account, changes its type, budget status or loan terms, or closes or reopens it.",
         inputSchema: updateAccountInput.extend(accountId.shape),
         outputSchema: account,
         annotations: { idempotentHint: true },
@@ -58,6 +59,27 @@ export class AccountTools implements McpTools {
       },
       async ({ id, ...input }) =>
         toolResult(await this.accounts.update(userId, id, input)),
+    );
+
+    server.registerTool(
+      "note_balance",
+      {
+        description:
+          "Notes what an investment or asset was worth, or what was owed on a loan, at the end of a day. The balance continues from there. Use it when the user or their bank gives a figure; never to record a payment.",
+        inputSchema: accountId.extend({
+          date: notedBalance.shape.date,
+          balance: notedBalance.shape.balance
+            .nullable()
+            .describe(
+              "In cents; a loan's debt is negative. Null removes that day's note",
+            ),
+        }),
+        outputSchema: account,
+        annotations: { idempotentHint: true },
+        scopeChallenge: requireAccess("finance", "write"),
+      },
+      async ({ id, date, balance }) =>
+        toolResult(await this.accounts.noteBalance(userId, id, date, balance)),
     );
 
     server.registerTool(

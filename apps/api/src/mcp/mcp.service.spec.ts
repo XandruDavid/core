@@ -100,6 +100,7 @@ describe("McpService", () => {
       "import_transactions",
       "list_accounts",
       "list_categories",
+      "note_balance",
       "split_transaction",
       "update_account",
       "update_category",

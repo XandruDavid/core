@@ -5,7 +5,9 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -45,12 +47,58 @@ export const accounts = finance.table(
     ...owned(),
     name: text("name").notNull(),
     type: accountType("type").notNull(),
-    // Off-budget accounts (investments, loans) only count towards net worth.
+    // Off-budget accounts (investments, assets, loans) only count towards net worth.
     onBudget: boolean("on_budget").notNull(),
     closed: boolean("closed").notNull().default(false),
   },
   // The target of transactions' composite foreign key; it also serves lookups by user.
   (table) => [unique("account_user_id_id_key").on(table.userId, table.id)],
+);
+
+// What a loan account's debt is worked out from: its monthly payments, less what they cost.
+export const loans = finance.table(
+  "loan",
+  {
+    accountId: uuid("account_id").primaryKey(),
+    userId: text("user_id").notNull(),
+    // In cents: what was received, not what is paid back.
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    months: integer("months").notNull(),
+    // In cents, interest and fees included.
+    monthlyPayment: bigint("monthly_payment", { mode: "number" }).notNull(),
+    firstPayment: date("first_payment", { mode: "string" }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "loan_account_fk",
+      columns: [table.userId, table.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// What the user or their bank says an account held at the end of a day, for accounts whose
+// transactions don't tell: an investment's or asset's value, or a loan's debt.
+export const notedBalances = finance.table(
+  "noted_balance",
+  {
+    accountId: uuid("account_id").notNull(),
+    userId: text("user_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    // In cents, signed like the account's balance: a debt is negative.
+    balance: bigint("balance", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "noted_balance_pkey",
+      columns: [table.accountId, table.date],
+    }),
+    foreignKey({
+      name: "noted_balance_account_fk",
+      columns: [table.userId, table.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const categoryKind = finance.enum("category_kind", categoryKinds);
@@ -91,7 +139,8 @@ export const categories = finance.table(
 );
 
 // The flat list everything else is computed from. An account's balance is the sum of its
-// transactions. A transfer is one transaction per account, each with a transfer category; the two
+// transactions; a loan's or asset's also follows from the payments toward it, its loan terms and
+// its noted balances (see account-changes.shared.ts). A transfer is one transaction per account, each with a transfer category; the two
 // aren't linked.
 export const transactions = finance.table(
   "transaction",
@@ -105,6 +154,9 @@ export const transactions = finance.table(
     // bank's name.
     payee: text("payee"),
     categoryId: uuid("category_id"),
+    // The loan or asset account this payment is for, if any. It stays an ordinary transaction of
+    // its own account; the other account's balance is worked out from it.
+    towardAccountId: uuid("toward_account_id"),
     notes: text("notes"),
     // Whether the user has confirmed the payee, category and notes. Imported rows start out
     // unreviewed; what the user enters by hand is reviewed already.
@@ -123,6 +175,11 @@ export const transactions = finance.table(
     foreignKey({
       name: "transaction_account_fk",
       columns: [table.userId, table.accountId],
+      foreignColumns: [accounts.userId, accounts.id],
+    }),
+    foreignKey({
+      name: "transaction_toward_account_fk",
+      columns: [table.userId, table.towardAccountId],
       foreignColumns: [accounts.userId, accounts.id],
     }),
     foreignKey({

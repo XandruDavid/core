@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm";
 import { db } from "../../database/database.ts";
 import { constraintErrors, found } from "../../database/errors.ts";
-import { transactions } from "../finance.schema.ts";
+import { accounts, transactions } from "../finance.schema.ts";
 import { readImportedRow } from "../bank-formats/formats.ts";
 import { matching } from "./transaction-filter.ts";
 import type {
@@ -33,6 +33,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const errors = constraintErrors({
   transaction_account_fk: "Account not found",
+  transaction_toward_account_fk: "Account not found",
   transaction_category_fk: "Category not found",
 });
 
@@ -41,6 +42,7 @@ const splitColumns = {
   amount: transactions.amount,
   payee: transactions.payee,
   categoryId: transactions.categoryId,
+  towardAccountId: transactions.towardAccountId,
   notes: transactions.notes,
 };
 
@@ -96,6 +98,7 @@ export class TransactionService {
     });
     if (rows.length === 0) return [];
     await db.transaction(async (tx) => {
+      await checkToward(tx, userId, inputs);
       await tx
         .insert(transactions)
         .values(rows.map(({ row }) => ({ ...row, userId })))
@@ -124,6 +127,7 @@ export class TransactionService {
     changes: readonly (UpdateTransactionInput & { ids: readonly string[] })[],
   ): Promise<void> {
     await db.transaction(async (tx) => {
+      await checkToward(tx, userId, changes);
       for (const { ids, splits, ...fields } of changes) {
         const rows = await topLevel(tx, userId, ids);
         const parts = Map.groupBy(
@@ -144,7 +148,10 @@ export class TransactionService {
           }
         }
 
-        const set = { ...fields, ...(splits?.length && { categoryId: null }) };
+        const set = {
+          ...fields,
+          ...(splits?.length && { categoryId: null, towardAccountId: null }),
+        };
         if (Object.values(set).some((value) => value !== undefined)) {
           await tx
             .update(transactions)
@@ -226,6 +233,7 @@ export class TransactionService {
         amount: part.amount,
         payee: part.payee,
         categoryId: part.categoryId,
+        towardAccountId: part.towardAccountId,
         notes: part.notes,
       })),
     }));
@@ -277,7 +285,13 @@ async function topLevel(tx: Tx, userId: string, ids: readonly string[]) {
 function checkSplits(
   amount: number,
   parts: readonly { amount: number }[],
-  { categoryId }: { categoryId?: string | null | undefined },
+  {
+    categoryId,
+    towardAccountId,
+  }: {
+    categoryId?: string | null | undefined;
+    towardAccountId?: string | null | undefined;
+  },
 ): void {
   if (parts.length < 2) {
     throw new BadRequestException("A split needs at least two parts");
@@ -285,10 +299,44 @@ function checkSplits(
   if (categoryId) {
     throw new BadRequestException("A split's parts carry the categories");
   }
+  if (towardAccountId) {
+    throw new BadRequestException(
+      "A split's parts carry the accounts they pay toward",
+    );
+  }
   const total = parts.reduce((sum, part) => sum + part.amount, 0);
   if (total !== amount) {
     throw new BadRequestException(
       `The parts add up to ${total}, not the transaction's ${amount}`,
+    );
+  }
+}
+
+// Payments can only go toward loans and assets: the balance of any other account is in its own
+// transactions, so the payment would count twice.
+async function checkToward(
+  tx: Tx,
+  userId: string,
+  inputs: readonly {
+    towardAccountId?: string | null | undefined;
+    splits?: readonly SplitInput[] | undefined;
+  }[],
+): Promise<void> {
+  const ids = new Set(
+    inputs
+      .flatMap(({ splits = [], ...input }) => [input, ...splits])
+      .flatMap(({ towardAccountId }) => towardAccountId ?? []),
+  );
+  if (ids.size === 0) return;
+  const rows = await tx
+    .select({ name: accounts.name, type: accounts.type })
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), inArray(accounts.id, [...ids])));
+  if (rows.length < ids.size) throw new NotFoundException("Account not found");
+  const other = rows.find(({ type }) => type !== "loan" && type !== "asset");
+  if (other) {
+    throw new BadRequestException(
+      `Payments can only go toward a loan or an asset, not "${other.name}"`,
     );
   }
 }

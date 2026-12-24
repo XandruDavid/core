@@ -13,6 +13,7 @@ const transaction = (
   amount,
   payee: bankName,
   categoryId: null,
+  towardAccountId: null,
   notes: null,
   reviewed: false,
   splits: [],
