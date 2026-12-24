@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { dbClient, queryClient, router } from "./router.tsx";
+import { ThemeProvider } from "./theme/theme-provider.tsx";
 
 const root = document.getElementById("root");
 if (!root) {
@@ -13,10 +14,12 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <DbProvider client={dbClient}>
-        <RouterProvider router={router} />
-      </DbProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <DbProvider client={dbClient}>
+          <RouterProvider router={router} />
+        </DbProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

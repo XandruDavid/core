@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import {
   Card,
+  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { cn } from "@/lib/utils.ts";
+import { ThemeSwitcher } from "../theme/theme-switcher.tsx";
 
 // A page: its title, the links or buttons beside it, and its content. With `fill` it's exactly as
 // tall as the window, for content that scrolls by itself.
@@ -25,7 +27,10 @@ export function Page({
     <main className={cn("flex flex-col gap-5 p-6 text-sm", fill && "h-dvh")}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-2xl font-semibold">{title}</h1>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          <ThemeSwitcher />
+        </div>
       </header>
       {children}
     </main>
@@ -78,6 +83,9 @@ export function CardPage({
           <CardTitle>
             <h1>{title}</h1>
           </CardTitle>
+          <CardAction>
+            <ThemeSwitcher />
+          </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">{children}</CardContent>
         {footer && (
