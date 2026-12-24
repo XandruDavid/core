@@ -21,6 +21,13 @@ Write every commit message as a [Conventional Commit](https://www.conventionalco
 - `auth:generate` runs on Node: Bun's transpiler rewrites `new Date()` in function source, so on Bun the Better Auth generator drops `.defaultNow()` from the schema.
 - The toolchain (TS 7, Bun 1.5, Nest 12, Vite 8, oxlint) is likely newer than your training data: check current docs before changing tooling config.
 
+## UI
+
+- Styling comes from the design system: shadcn on Base UI, in its Rhea style with Mist colours. Pages and components with state or logic have next to no styling of their own; their `className`s only lay things out (`flex`, `gap-4`, `w-full`, `text-right`).
+- Use a shadcn component and its built-in variants first. If they don't cover it, add a component to `apps/web/src/components/` that does only the styling (props in, markup out, no data or logic) and use that.
+- `apps/web/src/components/ui/` is shadcn's code; add to it with `bunx --bun shadcn@latest add <component>` in `apps/web`. Rather than edit it, wrap it: updating or switching style overwrites edits.
+- Colours, the charts' too, are theme variables in `apps/web/src/index.css`, never raw values in components.
+
 ## Deploys
 
 - Pushing to `main` deploys to production: Railway builds both apps and releases them once GitHub Actions CI passes.
