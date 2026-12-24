@@ -1,8 +1,26 @@
 import { useState } from "react";
-import { type BalanceHistory, useBalanceHistory } from "./balance-history.ts";
+import {
+  type Account,
+  accountTypes,
+} from "api/finance/accounts/account.contract";
+import {
+  type BalanceHistory,
+  type Ledger,
+  useBalanceHistory,
+} from "./balance-history.ts";
 import { BalancePlot } from "./balance-plot.tsx";
 import { useChartView } from "./chart-view.ts";
 import { WindowControls } from "./window-controls.tsx";
+
+const typeNames: Record<Account["type"], string> = {
+  checking: "Checking",
+  savings: "Savings",
+  credit_card: "Credit cards",
+  cash: "Cash",
+  investment: "Investments",
+  asset: "Assets",
+  loan: "Loans",
+};
 
 // Balances over time: one line per account plus net worth, with range buttons, from/to dates,
 // drag and wheel zoom, and toggles. This component is all the rest of the app uses of this folder;
@@ -27,22 +45,34 @@ function HistoryChart({ history }: { history: BalanceHistory }) {
       return next;
     });
 
+  const byType = Map.groupBy(ledgers, ({ series }) => series.type);
+  const toggles = (group: readonly Ledger[] = []) =>
+    group.map(({ series: { id, name, color } }) => (
+      <label key={id} style={{ marginRight: "1rem" }}>
+        <input
+          type="checkbox"
+          checked={!hidden.has(id)}
+          onChange={() => toggle(id)}
+          style={{ accentColor: color }}
+        />
+        {name}
+      </label>
+    ));
+
   return (
     <section>
       <WindowControls window={view.target} extent={extent} onChange={moveTo} />
-      <div>
-        {ledgers.map(({ series: { id, name, color } }) => (
-          <label key={id} style={{ marginRight: "1rem" }}>
-            <input
-              type="checkbox"
-              checked={!hidden.has(id)}
-              onChange={() => toggle(id)}
-              style={{ accentColor: color }}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
+      <div>{toggles(byType.get(null))}</div>
+      {accountTypes.map((type) => {
+        const group = byType.get(type);
+        return (
+          group && (
+            <div key={type}>
+              {typeNames[type]}: {toggles(group)}
+            </div>
+          )
+        );
+      })}
       <BalancePlot
         history={history}
         view={view}

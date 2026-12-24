@@ -1,3 +1,4 @@
+import type { Account } from "api/finance/accounts/account.contract";
 import { useMemo } from "react";
 import {
   type AccountHistory,
@@ -11,6 +12,8 @@ export const netWorthId = "net-worth";
 export interface Series {
   id: string;
   name: string;
+  // Null for the net worth.
+  type: Account["type"] | null;
   color: string;
 }
 
@@ -55,22 +58,24 @@ export function useBalanceHistory(): BalanceHistory {
       {
         id: netWorthId,
         name: "Net worth",
+        type: null,
         color: netWorthColor,
         changes: histories
           .flatMap(({ changes }) => changes)
           .sort((a, b) => a.date.localeCompare(b.date)),
       },
-      ...histories.map(({ account: { id, name }, changes }, index) => ({
+      ...histories.map(({ account: { id, name, type }, changes }, index) => ({
         id,
         name,
+        type,
         color: palette[index % palette.length] ?? "currentColor",
         changes,
       })),
     ];
-    const ledgers = lines.map(({ id, name, color, changes }): Ledger => {
+    const ledgers = lines.map(({ id, name, type, color, changes }): Ledger => {
       let balance = 0;
       return {
-        series: { id, name, color },
+        series: { id, name, type, color },
         changes,
         times: changes.map(({ date }) => parseDay(date)),
         balances: changes.map(({ amount }) => (balance += amount)),
