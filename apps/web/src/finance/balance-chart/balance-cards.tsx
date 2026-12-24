@@ -20,6 +20,7 @@ function periodLabel({ date, period }: BalancePoint) {
 const causes = {
   loan: "Loan",
   interest: "Interest and fees",
+  value: "Change in value",
   noted: "Adjusted to noted balance",
 };
 const shownChanges = 4;
@@ -109,7 +110,12 @@ export function BalanceCards({
     const { series, balance, period, changes } = point.datum;
     const leftSide = point.x > plotWidth / 2;
     const change = changes.reduce((sum, { amount }) => sum + amount, 0);
-    const listed = series.id === netWorthId ? [] : changes;
+    const listed =
+      // A change in value alone is already beside the balance.
+      series.id === netWorthId ||
+      changes.every(({ cause }) => cause === "value")
+        ? []
+        : changes;
     return (
       <div
         key={series.id}

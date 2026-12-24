@@ -13,10 +13,11 @@ export interface Payment {
 // - payment: another account's transaction toward this one, which adds what the other paid.
 // - loan: the debt a loan starts with.
 // - interest: a month of a loan's interest and fees.
-// - noted: the difference to a noted balance, such as an investment's gain.
+// - value: a day's share of what was gained or lost by the next noted balance.
+// - noted: the difference to a noted balance, all on its day.
 export type AccountChange<T extends Payment> = { date: string } & (
   | { cause: "transaction" | "payment"; amount: number; transaction: T }
-  | { cause: "loan" | "interest" | "noted"; amount: number }
+  | { cause: "loan" | "interest" | "value" | "noted"; amount: number }
 );
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -60,6 +61,35 @@ export function remainingPayments(loan: Loan, day: string): number {
     left++;
   }
   return left;
+}
+
+// Spreads what was gained or lost over the days up to and including `end`. `held` is the balance
+// from each date on, oldest first. A day's share is proportional to the balance it started with, so
+// twice the money gains twice as much; a payment isn't a gain. Without a balance on any earlier day
+// there's nothing to spread over.
+function spread(
+  amount: number,
+  held: readonly { date: string; balance: number }[],
+  end: string,
+): { date: string; amount: number }[] {
+  const days: { date: string; weight: number }[] = [];
+  let total = 0;
+  for (const [index, { date, balance }] of held.entries()) {
+    const until = held[index + 1]?.date ?? end;
+    for (let day = utc(date); day < utc(until);) {
+      day.setUTCDate(day.getUTCDate() + 1);
+      total += Math.abs(balance);
+      days.push({ date: day.toISOString().slice(0, 10), weight: total });
+    }
+  }
+  if (total === 0) return [];
+  // Rounding the running total keeps the shares adding up to the amount.
+  let done = 0;
+  return days.flatMap(({ date, weight }) => {
+    const share = Math.round((amount * weight) / total) - done;
+    done += share;
+    return share === 0 ? [] : [{ date, amount: share }];
+  });
 }
 
 // Every step of an account's balance, oldest first, with interest and noted balances up to `today`.
@@ -114,6 +144,8 @@ export function accountChanges<T extends Payment>(
 
   const changes: AccountChange<T>[] = [];
   let balance = 0;
+  // The balance after each change since the last noted one, or since the account was last empty.
+  let held: { date: string; balance: number }[] = [];
   for (const event of events) {
     const { date, kind } = event;
     if (kind === "transaction" || kind === "payment") {
@@ -121,17 +153,30 @@ export function accountChanges<T extends Payment>(
       const amount = kind === "payment" ? -row.amount : row.amount;
       changes.push({ date, cause: kind, amount, transaction: row });
       balance += amount;
+      if (balance === 0) held = [];
+      else held.push({ date, balance });
+      continue;
+    }
+    if (kind === "noted") {
+      const amount = event.balance - balance;
+      // A loan's terms already say how its debt changes over time.
+      const shares = loan ? [] : spread(amount, held, date);
+      if (shares.length > 0) {
+        for (const share of shares) changes.push({ ...share, cause: "value" });
+      } else if (amount !== 0) {
+        changes.push({ date, cause: "noted", amount });
+      }
+      balance = event.balance;
+      held = [{ date, balance }];
       continue;
     }
     const amount =
-      kind === "noted"
-        ? event.balance - balance
-        : kind === "loan"
-          ? -(loan?.amount ?? 0)
-          : // A debt is negative, so its cost is too; nothing once it's paid off.
-            Math.round(Math.min(0, balance) * rate);
+      kind === "loan"
+        ? -(loan?.amount ?? 0)
+        : // A debt is negative, so its cost is too; nothing once it's paid off.
+          Math.round(Math.min(0, balance) * rate);
     if (amount !== 0) changes.push({ date, cause: kind, amount });
     balance += amount;
   }
-  return changes;
+  return changes.sort((a, b) => a.date.localeCompare(b.date));
 }
