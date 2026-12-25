@@ -3,6 +3,7 @@ import { Page } from "@/components/page.tsx";
 import { SummaryCards } from "@/components/summary-card.tsx";
 import { parseDay } from "../finance/dates.ts";
 import { formatDay } from "../finance/format.ts";
+import { NetWorthCard } from "../finance/net-worth/net-worth-card.tsx";
 import { SavingsCard } from "../finance/savings/savings-card.tsx";
 import { transactions } from "../finance/transactions/transactions.collection.ts";
 
@@ -24,6 +25,7 @@ export function HomePage() {
       }
     >
       <SummaryCards>
+        <NetWorthCard />
         <SavingsCard />
       </SummaryCards>
     </Page>

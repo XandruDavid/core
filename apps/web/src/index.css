@@ -90,6 +90,8 @@
   --money-in-faded: #bfd3fb;
   --money-out: #dc2626;
   --money-out-faded: #f8cfcf;
+  /* What's owned besides money: investments and things. */
+  --assets: #0f766e;
   /* The accounts' lines. */
   --series-1: #2563eb;
   --series-2: #f97316;
@@ -142,6 +144,7 @@
   --money-in-faded: #2a4470;
   --money-out: #ef4444;
   --money-out-faded: #6b3033;
+  --assets: #2bb8ab;
   --series-1: #3b82f6;
   --series-2: #ea6a12;
   --series-3: #10a674;

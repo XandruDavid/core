@@ -15,6 +15,10 @@ export const formatMoney = euros();
 // With a plus sign for money coming in.
 export const formatChange = euros({ signDisplay: "exceptZero" });
 export const formatWholeEuros = euros({ maximumFractionDigits: 0 });
+export const formatWholeChange = euros({
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+});
 // Such as €5K, where there's little room.
 export const formatShortEuros = euros({ notation: "compact" });
 
