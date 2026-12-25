@@ -46,6 +46,11 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Small and light: 13px text, and headings and buttons only a little heavier than it. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --font-weight-medium: 450;
+  --font-weight-semibold: 500;
   /* Flat: no shadow or outline on cards. Menus and dialogs keep their larger shadows. */
   --shadow-sm: 0 0 #0000;
   --ring-color-foreground: var(--outline);
@@ -164,7 +169,10 @@
     @apply bg-muted text-foreground dark:bg-background;
   }
   html {
-    @apply font-sans;
+    @apply font-sans antialiased;
+  }
+  strong {
+    @apply font-semibold;
   }
   table {
     @apply tabular-nums;
