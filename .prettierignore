@@ -5,3 +5,4 @@ apps/api/drizzle/
 apps/web/src/routeTree.gen.ts
 # Written by the shadcn CLI.
 apps/web/src/components/ui/
+apps/web/src/hooks/

@@ -7,6 +7,7 @@ export default defineConfig({
     "apps/web/src/routeTree.gen.ts",
     // shadcn's own code.
     "apps/web/src/components/ui/",
+    "apps/web/src/hooks/",
   ],
   rules: {
     "typescript/no-explicit-any": "error",
