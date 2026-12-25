@@ -101,7 +101,7 @@
   --series-10: #be123c;
   --sidebar: oklch(0.987 0.002 197.1);
   --sidebar-foreground: oklch(0.148 0.004 228.8);
-  --sidebar-primary: oklch(0.218 0.008 223.9);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.987 0.002 197.1);
   --sidebar-accent: oklch(0.963 0.002 197.1);
   --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
@@ -150,7 +150,7 @@
   --series-8: #7f8ea3;
   --series-9: #72ad14;
   --series-10: #d42f55;
-  --sidebar: oklch(0.218 0.008 223.9);
+  --sidebar: oklch(0.185 0.006 226);
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.987 0.002 197.1);

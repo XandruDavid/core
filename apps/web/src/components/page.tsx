@@ -8,10 +8,11 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx";
 import { cn } from "@/lib/utils.ts";
+import { NavigationToggle } from "./navigation.tsx";
 import { ThemeSwitcher } from "../theme/theme-switcher.tsx";
 
-// A page: its title, the links or buttons beside it, and its content. With `fill` it's exactly as
-// tall as the window, for content that scrolls by itself.
+// A page beside the sidebar: a slim bar with its title and what goes beside it, and its content.
+// With `fill` it's exactly as tall as the window, for content that scrolls by itself.
 export function Page({
   title,
   actions,
@@ -24,15 +25,17 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <main className={cn("flex flex-col gap-5 p-6 text-sm", fill && "h-dvh")}>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-semibold">{title}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {actions}
-          <ThemeSwitcher />
-        </div>
+    <main
+      className={cn("flex min-w-0 flex-1 flex-col text-sm", fill && "h-dvh")}
+    >
+      <header className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-2 md:h-10">
+        <NavigationToggle />
+        <h1 className="font-semibold">{title}</h1>
+        <div className="ml-auto text-xs text-muted-foreground">{actions}</div>
       </header>
-      {children}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3">
+        {children}
+      </div>
     </main>
   );
 }
@@ -49,7 +52,10 @@ export function PageSection({
 }) {
   return (
     // Cards cut off what runs past them, and a chart's hover cards may.
-    <Card className={cn("overflow-visible", fill && "min-h-0 flex-1")}>
+    <Card
+      size="sm"
+      className={cn("overflow-visible", fill && "min-h-0 flex-1")}
+    >
       {title && (
         <CardHeader>
           <CardTitle>

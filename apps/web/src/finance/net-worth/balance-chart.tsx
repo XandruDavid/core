@@ -24,8 +24,7 @@ const typeNames: Record<Account["type"], string> = {
 };
 
 // Balances over time: one line per account plus net worth, with range buttons, from/to dates,
-// drag and wheel zoom, and toggles. This component is all the rest of the app uses of this folder;
-// it reads the accounts, transactions and categories collections itself.
+// drag and wheel zoom, and toggles.
 export function BalanceChart() {
   const history = useBalanceHistory();
   const { from, to } = history.extent;

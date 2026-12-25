@@ -1,6 +1,5 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { getRouteApi } from "@tanstack/react-router";
-import { ButtonLink } from "@/components/button-link.tsx";
 import { Page, PageSection } from "@/components/page.tsx";
 import { Toolbar } from "@/components/toolbar.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -23,22 +22,14 @@ import {
 } from "./transactions-search.ts";
 import { TransactionsTable } from "./transactions-table.tsx";
 
-const route = getRouteApi("/_authenticated/finance/transactions");
+const route = getRouteApi("/_authenticated/_app/finance/transactions");
 
 export function TransactionsPage() {
   const search = route.useSearch();
   const data = useTransactionRows();
 
   return (
-    <Page
-      title="Transactions"
-      fill
-      actions={
-        <ButtonLink variant="outline" to="/finance">
-          Finance
-        </ButtonLink>
-      }
-    >
+    <Page title="Transactions" fill>
       <PageSection fill>
         <Filters search={search} />
         <TransactionsTable data={data} search={search} />

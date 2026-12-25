@@ -22,9 +22,7 @@ const ranges = [
 const soFar = "Faded: the month so far";
 
 // What was saved each month, drawn two ways: a bar per month with the average of the last twelve,
-// and what was earned and spent with the savings between them. This component is all the rest of
-// the app uses of this folder; it reads the transactions, categories and category groups
-// collections itself.
+// and what was earned and spent with the savings between them.
 export function SavingsChart() {
   const months = useMonthlySavings();
   const [range, setRange] = useState<number>(12);

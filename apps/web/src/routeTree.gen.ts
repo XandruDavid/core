@@ -11,13 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as GuestRouteImport } from './routes/_guest'
-import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/_app'
 import { Route as AuthenticatedConsentRouteImport } from './routes/_authenticated/consent'
-import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticated/finance'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
-import { Route as AuthenticatedFinanceIndexRouteImport } from './routes/_authenticated/finance/index'
-import { Route as AuthenticatedFinanceTransactionsRouteImport } from './routes/_authenticated/finance/transactions'
+import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/_app/index'
+import { Route as AuthenticatedAppFinanceImportRouteImport } from './routes/_authenticated/_app/finance/import'
+import { Route as AuthenticatedAppFinanceNetWorthRouteImport } from './routes/_authenticated/_app/finance/net-worth'
+import { Route as AuthenticatedAppFinanceSavingsRouteImport } from './routes/_authenticated/_app/finance/savings'
+import { Route as AuthenticatedAppFinanceTransactionsRouteImport } from './routes/_authenticated/_app/finance/transactions'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -27,19 +29,13 @@ const GuestRoute = GuestRouteImport.update({
   id: '/_guest',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedConsentRoute = AuthenticatedConsentRouteImport.update({
   id: '/consent',
   path: '/consent',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedFinanceRoute = AuthenticatedFinanceRouteImport.update({
-  id: '/finance',
-  path: '/finance',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const GuestSignInRoute = GuestSignInRouteImport.update({
@@ -52,77 +48,104 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
 } as any)
-const AuthenticatedFinanceIndexRoute =
-  AuthenticatedFinanceIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedFinanceRoute,
+const AuthenticatedAppIndexRoute = AuthenticatedAppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedAppRoute,
+} as any)
+const AuthenticatedAppFinanceImportRoute =
+  AuthenticatedAppFinanceImportRouteImport.update({
+    id: '/finance/import',
+    path: '/finance/import',
+    getParentRoute: () => AuthenticatedAppRoute,
   } as any)
-const AuthenticatedFinanceTransactionsRoute =
-  AuthenticatedFinanceTransactionsRouteImport.update({
-    id: '/transactions',
-    path: '/transactions',
-    getParentRoute: () => AuthenticatedFinanceRoute,
+const AuthenticatedAppFinanceNetWorthRoute =
+  AuthenticatedAppFinanceNetWorthRouteImport.update({
+    id: '/finance/net-worth',
+    path: '/finance/net-worth',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppFinanceSavingsRoute =
+  AuthenticatedAppFinanceSavingsRouteImport.update({
+    id: '/finance/savings',
+    path: '/finance/savings',
+    getParentRoute: () => AuthenticatedAppRoute,
+  } as any)
+const AuthenticatedAppFinanceTransactionsRoute =
+  AuthenticatedAppFinanceTransactionsRouteImport.update({
+    id: '/finance/transactions',
+    path: '/finance/transactions',
+    getParentRoute: () => AuthenticatedAppRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedIndexRoute
+  '/': typeof AuthenticatedAppIndexRoute
   '/consent': typeof AuthenticatedConsentRoute
-  '/finance': typeof AuthenticatedFinanceRouteWithChildren
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
-  '/finance/transactions': typeof AuthenticatedFinanceTransactionsRoute
-  '/finance/': typeof AuthenticatedFinanceIndexRoute
+  '/finance/import': typeof AuthenticatedAppFinanceImportRoute
+  '/finance/net-worth': typeof AuthenticatedAppFinanceNetWorthRoute
+  '/finance/savings': typeof AuthenticatedAppFinanceSavingsRoute
+  '/finance/transactions': typeof AuthenticatedAppFinanceTransactionsRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AuthenticatedIndexRoute
+  '/': typeof AuthenticatedAppIndexRoute
   '/consent': typeof AuthenticatedConsentRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
-  '/finance/transactions': typeof AuthenticatedFinanceTransactionsRoute
-  '/finance': typeof AuthenticatedFinanceIndexRoute
+  '/finance/import': typeof AuthenticatedAppFinanceImportRoute
+  '/finance/net-worth': typeof AuthenticatedAppFinanceNetWorthRoute
+  '/finance/savings': typeof AuthenticatedAppFinanceSavingsRoute
+  '/finance/transactions': typeof AuthenticatedAppFinanceTransactionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
+  '/_authenticated/_app': typeof AuthenticatedAppRouteWithChildren
   '/_authenticated/consent': typeof AuthenticatedConsentRoute
-  '/_authenticated/finance': typeof AuthenticatedFinanceRouteWithChildren
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
-  '/_authenticated/': typeof AuthenticatedIndexRoute
-  '/_authenticated/finance/transactions': typeof AuthenticatedFinanceTransactionsRoute
-  '/_authenticated/finance/': typeof AuthenticatedFinanceIndexRoute
+  '/_authenticated/_app/': typeof AuthenticatedAppIndexRoute
+  '/_authenticated/_app/finance/import': typeof AuthenticatedAppFinanceImportRoute
+  '/_authenticated/_app/finance/net-worth': typeof AuthenticatedAppFinanceNetWorthRoute
+  '/_authenticated/_app/finance/savings': typeof AuthenticatedAppFinanceSavingsRoute
+  '/_authenticated/_app/finance/transactions': typeof AuthenticatedAppFinanceTransactionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/consent'
-    | '/finance'
     | '/sign-in'
     | '/sign-up'
+    | '/finance/import'
+    | '/finance/net-worth'
+    | '/finance/savings'
     | '/finance/transactions'
-    | '/finance/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/consent'
     | '/sign-in'
     | '/sign-up'
+    | '/finance/import'
+    | '/finance/net-worth'
+    | '/finance/savings'
     | '/finance/transactions'
-    | '/finance'
   id:
     | '__root__'
     | '/_authenticated'
     | '/_guest'
+    | '/_authenticated/_app'
     | '/_authenticated/consent'
-    | '/_authenticated/finance'
     | '/_guest/sign-in'
     | '/_guest/sign-up'
-    | '/_authenticated/'
-    | '/_authenticated/finance/transactions'
-    | '/_authenticated/finance/'
+    | '/_authenticated/_app/'
+    | '/_authenticated/_app/finance/import'
+    | '/_authenticated/_app/finance/net-worth'
+    | '/_authenticated/_app/finance/savings'
+    | '/_authenticated/_app/finance/transactions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -146,11 +169,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/': {
-      id: '/_authenticated/'
-      path: '/'
+    '/_authenticated/_app': {
+      id: '/_authenticated/_app'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      preLoaderRoute: typeof AuthenticatedAppRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/consent': {
@@ -158,13 +181,6 @@ declare module '@tanstack/react-router' {
       path: '/consent'
       fullPath: '/consent'
       preLoaderRoute: typeof AuthenticatedConsentRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/finance': {
-      id: '/_authenticated/finance'
-      path: '/finance'
-      fullPath: '/finance'
-      preLoaderRoute: typeof AuthenticatedFinanceRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_guest/sign-in': {
@@ -181,46 +197,72 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
     }
-    '/_authenticated/finance/': {
-      id: '/_authenticated/finance/'
+    '/_authenticated/_app/': {
+      id: '/_authenticated/_app/'
       path: '/'
-      fullPath: '/finance/'
-      preLoaderRoute: typeof AuthenticatedFinanceIndexRouteImport
-      parentRoute: typeof AuthenticatedFinanceRoute
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedAppIndexRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
-    '/_authenticated/finance/transactions': {
-      id: '/_authenticated/finance/transactions'
-      path: '/transactions'
+    '/_authenticated/_app/finance/import': {
+      id: '/_authenticated/_app/finance/import'
+      path: '/finance/import'
+      fullPath: '/finance/import'
+      preLoaderRoute: typeof AuthenticatedAppFinanceImportRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/finance/net-worth': {
+      id: '/_authenticated/_app/finance/net-worth'
+      path: '/finance/net-worth'
+      fullPath: '/finance/net-worth'
+      preLoaderRoute: typeof AuthenticatedAppFinanceNetWorthRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/finance/savings': {
+      id: '/_authenticated/_app/finance/savings'
+      path: '/finance/savings'
+      fullPath: '/finance/savings'
+      preLoaderRoute: typeof AuthenticatedAppFinanceSavingsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
+    }
+    '/_authenticated/_app/finance/transactions': {
+      id: '/_authenticated/_app/finance/transactions'
+      path: '/finance/transactions'
       fullPath: '/finance/transactions'
-      preLoaderRoute: typeof AuthenticatedFinanceTransactionsRouteImport
-      parentRoute: typeof AuthenticatedFinanceRoute
+      preLoaderRoute: typeof AuthenticatedAppFinanceTransactionsRouteImport
+      parentRoute: typeof AuthenticatedAppRoute
     }
   }
 }
 
-interface AuthenticatedFinanceRouteChildren {
-  AuthenticatedFinanceTransactionsRoute: typeof AuthenticatedFinanceTransactionsRoute
-  AuthenticatedFinanceIndexRoute: typeof AuthenticatedFinanceIndexRoute
+interface AuthenticatedAppRouteChildren {
+  AuthenticatedAppIndexRoute: typeof AuthenticatedAppIndexRoute
+  AuthenticatedAppFinanceImportRoute: typeof AuthenticatedAppFinanceImportRoute
+  AuthenticatedAppFinanceNetWorthRoute: typeof AuthenticatedAppFinanceNetWorthRoute
+  AuthenticatedAppFinanceSavingsRoute: typeof AuthenticatedAppFinanceSavingsRoute
+  AuthenticatedAppFinanceTransactionsRoute: typeof AuthenticatedAppFinanceTransactionsRoute
 }
 
-const AuthenticatedFinanceRouteChildren: AuthenticatedFinanceRouteChildren = {
-  AuthenticatedFinanceTransactionsRoute: AuthenticatedFinanceTransactionsRoute,
-  AuthenticatedFinanceIndexRoute: AuthenticatedFinanceIndexRoute,
+const AuthenticatedAppRouteChildren: AuthenticatedAppRouteChildren = {
+  AuthenticatedAppIndexRoute: AuthenticatedAppIndexRoute,
+  AuthenticatedAppFinanceImportRoute: AuthenticatedAppFinanceImportRoute,
+  AuthenticatedAppFinanceNetWorthRoute: AuthenticatedAppFinanceNetWorthRoute,
+  AuthenticatedAppFinanceSavingsRoute: AuthenticatedAppFinanceSavingsRoute,
+  AuthenticatedAppFinanceTransactionsRoute:
+    AuthenticatedAppFinanceTransactionsRoute,
 }
 
-const AuthenticatedFinanceRouteWithChildren =
-  AuthenticatedFinanceRoute._addFileChildren(AuthenticatedFinanceRouteChildren)
+const AuthenticatedAppRouteWithChildren =
+  AuthenticatedAppRoute._addFileChildren(AuthenticatedAppRouteChildren)
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedAppRoute: typeof AuthenticatedAppRouteWithChildren
   AuthenticatedConsentRoute: typeof AuthenticatedConsentRoute
-  AuthenticatedFinanceRoute: typeof AuthenticatedFinanceRouteWithChildren
-  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAppRoute: AuthenticatedAppRouteWithChildren,
   AuthenticatedConsentRoute: AuthenticatedConsentRoute,
-  AuthenticatedFinanceRoute: AuthenticatedFinanceRouteWithChildren,
-  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
