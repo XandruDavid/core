@@ -38,6 +38,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-foreground: var(--foreground);
+  --color-money-in: var(--money-in);
+  --color-money-out: var(--money-out);
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -83,11 +85,11 @@
   --chart-4: oklch(0.378 0.015 216);
   --chart-5: oklch(0.275 0.011 216.9);
   --radius: 0.625rem;
-  /* Money in and money out, and their faded shades for a month that isn't over. */
+  /* Money in and money out, and their faded shades for months that aren't over or aren't picked. */
   --money-in: #2563eb;
-  --money-in-faded: #93c5fd;
+  --money-in-faded: #bfd3fb;
   --money-out: #dc2626;
-  --money-out-faded: #fca5a5;
+  --money-out-faded: #f8cfcf;
   /* The accounts' lines. */
   --series-1: #2563eb;
   --series-2: #f97316;
@@ -137,9 +139,9 @@
   --chart-4: oklch(0.378 0.015 216);
   --chart-5: oklch(0.275 0.011 216.9);
   --money-in: #3b82f6;
-  --money-in-faded: #30589c;
+  --money-in-faded: #2a4470;
   --money-out: #ef4444;
-  --money-out-faded: #9b3a3a;
+  --money-out-faded: #6b3033;
   --series-1: #3b82f6;
   --series-2: #ea6a12;
   --series-3: #10a674;

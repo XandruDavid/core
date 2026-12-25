@@ -9,4 +9,7 @@ export const isoDay = (time: number) =>
 export const parseDay = (iso: string) =>
   iso ? Date.parse(`${iso}T00:00:00Z`) : Number.NaN;
 
+// The day a month such as "2026-12" starts on.
+export const firstDay = (month: string) => new Date(parseDay(`${month}-01`));
+
 export const today = () => isoDay(Date.now());

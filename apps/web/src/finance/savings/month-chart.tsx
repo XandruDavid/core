@@ -10,8 +10,13 @@ import {
   ChartCardRow,
   ChartCardTitle,
 } from "@/components/chart-overlay.tsx";
-import { day, isoDay, parseDay } from "../dates.ts";
-import { formatChange, formatMonth, formatWholeEuros } from "../format.ts";
+import { day, firstDay, isoDay, parseDay } from "../dates.ts";
+import {
+  formatChange,
+  formatMonth,
+  formatMonthTick,
+  formatWholeEuros,
+} from "../format.ts";
 import type { SavingsMonth } from "./monthly-savings.ts";
 
 const height = 300;
@@ -30,18 +35,6 @@ export const currentColors = {
   kept: "var(--card)",
 };
 
-const shortMonth = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  timeZone: "UTC",
-});
-const firstDay = (month: string) => new Date(parseDay(`${month}-01`));
-
-// January as its year, the other months by name.
-const tickLabel = (month: string) =>
-  month.endsWith("-01")
-    ? month.slice(0, 4)
-    : shortMonth.format(firstDay(month));
-
 // What the charts of these months have in common: a band per month, euros, and hovering anywhere
 // in a month's column, however short its bars are.
 export const monthChartOptions = (months: readonly SavingsMonth[]) => ({
@@ -56,7 +49,7 @@ export const monthChartOptions = (months: readonly SavingsMonth[]) => ({
           values: months
             .map(({ month }) => month)
             .filter((month) => months.length <= 25 || month.endsWith("-01")),
-          format: tickLabel,
+          format: formatMonthTick,
         },
       },
     },
